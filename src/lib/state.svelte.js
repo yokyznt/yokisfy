@@ -1,4 +1,5 @@
 export const ui = $state({
+  metered: false,
   view: { name: 'home' },
   stack: [],
   queueOpen: false,

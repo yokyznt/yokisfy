@@ -407,7 +407,7 @@ async fn handle(State(ctx): State<Arc<Ctx>>, req: Request) -> Response {
             return dispatch(&ctx, &method, &q, None).await;
         }
     }
-    if !authed(&ctx, &q) {
+    if !authed(&ctx, &q) || ctx.lib.setting("share_library").as_deref() != Some("on") {
         return respond(&q, fail(40, "Usuario o contraseña incorrectos"));
     }
     dispatch(&ctx, &method, &q, Some(req)).await

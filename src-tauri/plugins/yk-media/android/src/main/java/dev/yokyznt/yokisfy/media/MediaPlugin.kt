@@ -76,8 +76,31 @@ class MediaPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun bt(d: AudioDeviceInfo) = d.isSink && (d.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || (android.os.Build.VERSION.SDK_INT >= 31 && d.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
 
+    private var lastNet: Boolean? = null
+
+    private fun net(metered: Boolean) {
+        if (lastNet == metered) return
+        lastNet = metered
+        val o = JSObject()
+        o.put("action", "net")
+        o.put("metered", metered)
+        send(o)
+    }
+
     override fun load(webView: WebView) {
         super.load(webView)
+        try {
+            activity.getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    net(!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+                }
+
+                override fun onLost(network: android.net.Network) {
+                    net(true)
+                }
+            })
+        } catch (_: Exception) {
+        }
         val am = activity.getSystemService(AudioManager::class.java) ?: return
         val cb = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {

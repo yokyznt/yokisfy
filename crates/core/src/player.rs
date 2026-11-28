@@ -113,6 +113,12 @@ fn hint(url: &str) -> &'static str {
     }
 }
 
+pub static OFFLINE_ONLY: AtomicBool = AtomicBool::new(false);
+
+fn is_local(t: &Track) -> bool {
+    t.local_path.as_ref().map(|p| std::path::Path::new(p).exists()).unwrap_or(false)
+}
+
 pub fn open_media(track: &Track, high: bool) -> Result<Stream, String> {
     let (media, h, len) = match track.local_path.as_ref().filter(|p| std::path::Path::new(p).exists()) {
         Some(p) => {
@@ -284,6 +290,18 @@ impl Player {
                     e.pending_seek = None;
                     e.loaded = false;
                     e.error = None;
+                    if OFFLINE_ONLY.load(Ordering::Relaxed) {
+                        let remote = |e: &Engine| e.current().and_then(|i| e.queue.get(i)).map(|t| !is_local(t)).unwrap_or(false);
+                        while remote(e) && e.pos + 1 < e.order.len() {
+                            e.pos += 1;
+                        }
+                        if remote(e) {
+                            e.loading = false;
+                            e.want_play = false;
+                            e.error = Some("Estás con datos: solo suena lo que ya descargaste".into());
+                            return;
+                        }
+                    }
                     let Some(i) = e.current() else {
                         e.loading = false;
                         e.want_play = false;

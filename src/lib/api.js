@@ -19,7 +19,6 @@ export const api = {
   home: () => call('home'),
   stations: (q) => call('stations', { q }),
   serverInfo: () => call('server_info'),
-  pcLibrary: () => invoke('pc_library'),
   startRadio: (track) => call('start_radio', { track: plain(track) }),
   play: (tracks, start = 0) => call('play', { tracks: plain(tracks), start }),
   toggle: () => call('toggle'),
@@ -70,8 +69,8 @@ export const api = {
   formatSizes: (urls) => call('format_sizes', { urls }),
   snapshot: () => call('snapshot'),
   stats: (days) => call('stats', { days, offset: -new Date().getTimezoneOffset() * 60 }),
-  pcCall: (action, body = null) => invoke('pc_call', { action, body }),
   pcSync: () => invoke('pc_sync'),
+  dataInfo: () => invoke('data_info'),
   pcLink: (code) => invoke('pc_link', { code }),
   partyHosts: () => call('party_hosts'),
   partyJoin: (code) => call('party_join', { code }),
@@ -119,6 +118,16 @@ export async function boot() {
     if (ui.importing) ui.importing = e.payload
   })
   await listen('tv-error', (e) => toast(String(e.payload)))
+  await listen('net', (e) => {
+    const was = ui.metered
+    ui.metered = !!e.payload
+    if (!ui.metered || was) return
+    if (ui.settings.data_saver === 'on') toast('Estás con datos: solo suena lo que ya descargaste')
+    else if (!localStorage.getItem('yk-saver-tip')) {
+      localStorage.setItem('yk-saver-tip', '1')
+      toast('Estás con datos. Activa «Modo sin datos» en Ajustes para no gastar tus megas')
+    }
+  })
   await listen('handoff-out', () => toast('La música pasó a tu celular'))
   await listen('handoff-in', () => toast('La música llegó desde tu celular'))
   await listen('party-skip', () => toast('Tus amigos votaron y se saltó la canción'))

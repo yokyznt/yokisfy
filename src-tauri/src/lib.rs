@@ -284,6 +284,76 @@ async fn speech(app: AppHandle) -> R<String> {
     }
 }
 
+static METERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static CORE_REF: std::sync::OnceLock<Arc<Core>> = std::sync::OnceLock::new();
+static FILL_AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+fn saver_on(core: &Core) -> bool {
+    core.lib.setting("data_saver").as_deref() == Some("on")
+}
+
+fn apply_saver(core: &Core) {
+    yokisfy_core::player::OFFLINE_ONLY.store(saver_on(core) && METERED.load(std::sync::atomic::Ordering::SeqCst), std::sync::atomic::Ordering::Relaxed);
+}
+
+fn count_saved(t: &Track) {
+    if !METERED.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let (Some(p), Some(c)) = (t.local_path.clone(), CORE_REF.get()) else { return };
+    let Ok(m) = std::fs::metadata(&p) else { return };
+    let n = c.lib.setting("data_saved").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0) + m.len();
+    let _ = c.lib.set_setting("data_saved", &n.to_string());
+}
+
+fn wifi_fill(app: AppHandle) {
+    let core = app.state::<Arc<Core>>().inner().clone();
+    if !saver_on(&core) || METERED.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    {
+        let Ok(mut g) = FILL_AT.lock() else { return };
+        if g.map(|t| t.elapsed() < std::time::Duration::from_secs(1800)).unwrap_or(false) {
+            return;
+        }
+        *g = Some(std::time::Instant::now());
+    }
+    tauri::async_runtime::spawn(async move {
+        let mut want: Vec<Track> = core.lib.liked().unwrap_or_default().into_iter().take(200).collect();
+        for kind in ["daily", "top"] {
+            if let Ok(d) = core.mix(kind).await {
+                want.extend(d.tracks);
+            }
+        }
+        let mut seen = std::collections::HashSet::new();
+        let want: Vec<Track> = want
+            .into_iter()
+            .filter(|t| t.local_path.as_ref().map(|p| !std::path::Path::new(p).exists()).unwrap_or(true) && t.downloadable && !t.live && t.source != "youtube" && seen.insert(t.id.clone()))
+            .collect();
+        let mut got = 0;
+        for t in want {
+            if METERED.load(std::sync::atomic::Ordering::SeqCst) || !saver_on(&core) {
+                break;
+            }
+            let h = app.clone();
+            if core.download(t, None, &move |p: Progress| {
+                let _ = h.emit("download", p);
+            }).await.is_ok() {
+                got += 1;
+            }
+        }
+        if got > 0 {
+            let _ = app.emit("synced", got);
+        }
+    });
+}
+
+#[tauri::command]
+fn data_info(core: C<'_>) -> serde_json::Value {
+    let ready = core.lib.downloads().map(|d| d.iter().filter(|t| t.local_path.as_ref().map(|p| std::path::Path::new(p).exists()).unwrap_or(false)).count()).unwrap_or(0);
+    json!({ "metered": METERED.load(std::sync::atomic::Ordering::SeqCst), "saved": core.lib.setting("data_saved").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0), "ready": ready })
+}
+
 struct TvLink {
     tv: yokisfy_core::tv::Tv,
     id: String,
@@ -303,7 +373,6 @@ async fn tv_list(core: C<'_>) -> R<Vec<yokisfy_core::tv::Tv>> {
 #[tauri::command]
 async fn tv_connect(app: AppHandle, core: C<'_>, tv: yokisfy_core::tv::Tv) -> R<bool> {
     if app.state::<Srv>().lock().await.is_none() {
-        let _ = core.lib.set_setting("share_library", "on");
         apply_server(&app).await;
     }
     let vol = core.lib.setting("volume").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.8);
@@ -1011,6 +1080,13 @@ async fn set_setting(app: AppHandle, core: C<'_>, key: String, value: String) ->
     if key == "share_library" || key == "autosync" {
         apply_server(&app).await;
     }
+    if key == "data_saver" {
+        apply_saver(&core);
+        if let Ok(mut g) = FILL_AT.lock() {
+            *g = None;
+        }
+        wifi_fill(app.clone());
+    }
     if key == "internet" {
         let port = app.state::<Srv>().lock().await.as_ref().map(|h| h.port);
         tunnel(&core, port);
@@ -1191,6 +1267,7 @@ fn server_password(core: &Core) -> String {
 
 async fn apply_server(app: &AppHandle) {
     let core = app.state::<Arc<Core>>().inner().clone();
+    let _ = core.lib.set_setting("share_library", "off");
     let srv = app.state::<Srv>();
     server::PARTY.store(core.lib.setting("party").as_deref() == Some("on"), std::sync::atomic::Ordering::Relaxed);
     let want = cfg!(desktop);
@@ -1322,6 +1399,7 @@ pub fn run() {
                                     }
                                 });
                             }
+                            count_saved(&t);
                             h.emit("started", t)
                         }
                         Event::ExtSeek(p) => h.emit("ext-seek", p),
@@ -1367,6 +1445,15 @@ pub fn run() {
                         "voice" => {
                             let _ = h2.emit("voice", v.clone());
                         }
+                        "net" => {
+                            let m = v["metered"].as_bool().unwrap_or(false);
+                            METERED.store(m, std::sync::atomic::Ordering::SeqCst);
+                            apply_saver(&c2);
+                            let _ = h2.emit("net", m);
+                            if !m {
+                                wifi_fill(h2.clone());
+                            }
+                        }
                         "play" => c2.player.set_playing(true),
                         "pause" => c2.player.set_playing(false),
                         "next" => c2.player.next(),
@@ -1381,6 +1468,8 @@ pub fn run() {
                 presence::set_app_id(core.lib.setting("discord_app_id"));
                 presence::set_enabled(core.lib.setting("discord").as_deref() != Some("off"));
             }
+            let _ = CORE_REF.set(core.clone());
+            apply_saver(&core);
             app.manage(core.clone());
             app.manage(Srv::default());
             let h3 = app.handle().clone();
@@ -1416,7 +1505,7 @@ pub fn run() {
             search, album, home, stations, start_radio, play, toggle, set_playing, next, prev, seek, volume, enqueue, play_next, jump, queue_remove, shuffle, repeat,
             playlists, playlist, playlist_create, playlist_rename, playlist_delete, playlist_add, playlist_remove, liked, liked_ids, toggle_like,
             recent, downloads, download, format_sizes, delete_download, settings, set_setting, server_info, pc_library,
-            import_spotify, pc_link, party_join, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, free_versions, download_as, ext_progress, ext_ended, ext_failed
+            import_spotify, pc_link, party_join, data_info, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, free_versions, download_as, ext_progress, ext_ended, ext_failed
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar Yokisfy");

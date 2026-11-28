@@ -40,7 +40,6 @@
   let fmt = $derived(ui.settings.download_format || 'ask')
   let auto = $derived(ui.settings.autoplay !== 'off')
   let xf = $derived(Number(ui.settings.crossfade ?? 5))
-  let share = $derived(ui.settings.share_library !== 'off')
   let autosync = $derived(ui.settings.autosync !== 'off')
   let lastSync = $derived.by(() => {
     try {
@@ -76,9 +75,20 @@
   }
   loadSrv()
   $effect(() => () => clearTimeout(srvT))
-  async function toggleShare() {
-    await save('share_library', share ? 'off' : 'on')
-    await loadSrv()
+  let saver = $derived(ui.settings.data_saver === 'on')
+  let dinfo = $state({ saved: 0, ready: 0 })
+  async function loadData() {
+    dinfo = await api.dataInfo().catch(() => dinfo)
+  }
+  if (ui.settings.mobile) loadData()
+  async function toggleSaver() {
+    await save('data_saver', saver ? 'off' : 'on')
+    if (!saver) return
+    toast(ui.metered ? 'Listo: con datos solo suena lo descargado' : 'Listo: bajando tus favoritas y tus mixes con el Wi‑Fi')
+    setTimeout(loadData, 4000)
+  }
+  function size(b) {
+    return b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${Math.round(b / 1e6)} MB`
   }
   function copy(v) {
     navigator.clipboard.writeText(v)
@@ -194,19 +204,17 @@
   </section>
 
   <section class="set">
-    <h2 class="label">Escuchar en el celular</h2>
+    <h2 class="label">Modo sin datos</h2>
+    <p class="set-help">Con Wi‑Fi se bajan solas tus favoritas y tus mixes. Con datos solo suena lo que ya está descargado, así no gastas tus megas.</p>
     <div class="set-row">
-      <span class="set-name">Compartir mis descargas y la carpeta Música con el celular</span>
-      <button class="switch" role="switch" aria-checked={share} aria-label="Compartir biblioteca" onclick={toggleShare}><i></i></button>
+      <span class="set-name">Modo sin datos · <span class="set-val">{ui.metered ? 'ahorita con datos' : 'ahorita con Wi‑Fi'}</span></span>
+      <button class="switch" role="switch" aria-checked={saver} aria-label="Modo sin datos" onclick={toggleSaver}><i></i></button>
     </div>
-    {#if srv.on}
-      <p class="set-help">Yokisfy en el celular encuentra esta PC solo. Si usas otra app compatible con Subsonic (Symfonium, Tempo, DSub), usa estos datos:</p>
-      {#each [['Servidor', srv.url], ['Usuario', srv.user], ['Contraseña', srv.password]] as [k, v]}
-        <div class="set-row">
-          <span class="set-name">{k}</span>
-          <button class="kv mono" onclick={() => copy(v)} title="Copiar">{v}</button>
-        </div>
-      {/each}
+    {#if saver}
+      <div class="saver-stats">
+        <div><b>{size(dinfo.saved)}</b><span>te ahorraste de datos</span></div>
+        <div><b>{dinfo.ready}</b><span>canciones listas sin internet</span></div>
+      </div>
     {/if}
   </section>
 

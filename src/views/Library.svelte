@@ -27,11 +27,6 @@
       <span class="lrow-text"><span class="lrow-name">Descargas</span><span class="lrow-meta">{localCount} canciones sin conexión</span></span>
       <Icon name="back" size={16} />
     </button>
-    <button class="lrow" onclick={() => go('pc')}>
-      <span class="lrow-art"><Icon name="disc" size={22} /></span>
-      <span class="lrow-text"><span class="lrow-name">En mi PC</span><span class="lrow-meta">Control remoto, sincronizar y bajar tu música</span></span>
-      <Icon name="back" size={16} />
-    </button>
     <button class="lrow" onclick={() => go('stats')}>
       <span class="lrow-art"><Icon name="stats" size={22} /></span>
       <span class="lrow-text"><span class="lrow-name">Tus estadísticas</span><span class="lrow-meta">Tus artistas y canciones top, horas escuchadas</span></span>

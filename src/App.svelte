@@ -18,7 +18,6 @@
   import Library from './views/Library.svelte'
   import Downloads from './views/Downloads.svelte'
   import Settings from './views/Settings.svelte'
-  import Pc from './views/Pc.svelte'
   import Stats from './views/Stats.svelte'
   import Party from './views/Party.svelte'
   import Equalizer from './components/Equalizer.svelte'
@@ -84,7 +83,7 @@
 
   function isRoot(name) {
     const v = ui.view.name
-    if (name === 'library') return ['library', 'liked', 'recent', 'playlist', 'stats', 'party', 'pc'].includes(v)
+    if (name === 'library') return ['library', 'liked', 'recent', 'playlist', 'stats', 'party'].includes(v)
     return v === name
   }
 
@@ -187,7 +186,6 @@
           {:else if ui.view.name === 'playlist'}<Collection kind="playlist" id={ui.view.param} />
           {:else if ui.view.name === 'downloads'}<Downloads />
           {:else if ui.view.name === 'settings'}<Settings />
-          {:else if ui.view.name === 'pc'}<Pc />
           {:else if ui.view.name === 'stats'}<Stats />
           {:else if ui.view.name === 'party'}<Party />
           {/if}

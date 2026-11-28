@@ -5558,3 +5558,32 @@ a:focus-visible {
 .pc-other[open] summary {
   margin-bottom: 10px;
 }
+
+.saver-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.saver-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg-2, rgba(255, 255, 255, 0.05));
+  animation: yk-rise 0.5s var(--ease) both;
+}
+
+.saver-stats b {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.saver-stats span {
+  font-size: 0.8rem;
+  color: var(--tx-2, rgba(255, 255, 255, 0.6));
+}
