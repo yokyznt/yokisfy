@@ -1,5 +1,6 @@
 <script>
   import Icon from './components/Icon.svelte'
+  import { windowDrag } from './lib/drag.js'
   import Cover from './components/Cover.svelte'
   import PlayerBar from './components/PlayerBar.svelte'
   import Queue from './components/Queue.svelte'
@@ -106,6 +107,11 @@
   }
 
   $effect(() => {
+    if (!ready) return
+    return windowDrag(ui.settings.mobile)
+  })
+
+  $effect(() => {
     if (!ready || !ui.settings.mobile) return
     const f = () => api.foreground(document.visibilityState === 'visible').catch(() => {})
     f()
@@ -188,7 +194,7 @@
   </main>
 
   <Queue />
-  {#if !ui.queueOpen && ui.nowOpen !== false}<NowPanel />{/if}
+  {#if !ui.queueOpen && ui.nowOpen !== false}<NowPanel />{:else if !ui.queueOpen && player.track && !ui.settings.mobile}<button class="icon-btn sm now-reopen" onclick={() => { ui.nowOpen = true; localStorage.removeItem('yk-nowOpen') }} aria-label="Mostrar panel" title="Ahora suena"><Icon name="disc" size={18} /></button>{/if}
   <PlayerBar />
 
   <nav class="tabbar">

@@ -833,6 +833,47 @@ async fn pc_call(core: C<'_>, action: String, body: Option<serde_json::Value>) -
 }
 
 #[tauri::command]
+async fn account_login(app: AppHandle, core: C<'_>, user: String, pass: String) -> R<serde_json::Value> {
+    let user = user.trim().to_string();
+    if user.chars().count() < 3 || pass.chars().count() < 6 {
+        return Err(Error::Msg("Usuario de 3+ letras y contraseña de 6+".into()));
+    }
+    let code = Core::account_code(&user, &pass);
+    core.lib.set_setting("account_user", &user)?;
+    core.lib.set_setting("pc_code", &code)?;
+    core.lib.set_setting("pc_server", "")?;
+    if cfg!(desktop) {
+        core.lib.set_setting("server_password", &code)?;
+        restart_server(&app).await;
+        return Ok(json!({ "user": user, "linked": true }));
+    }
+    let linked = core.pc_by_code(&code).await.is_some();
+    Ok(json!({ "user": user, "linked": linked }))
+}
+
+#[tauri::command]
+async fn account_logout(app: AppHandle, core: C<'_>) -> R<()> {
+    core.lib.set_setting("account_user", "")?;
+    core.lib.set_setting("pc_code", "")?;
+    core.lib.set_setting("pc_server", "")?;
+    if cfg!(desktop) {
+        core.lib.set_setting("server_password", "")?;
+        restart_server(&app).await;
+    }
+    Ok(())
+}
+
+async fn restart_server(app: &AppHandle) {
+    {
+        let srv = app.state::<Srv>();
+        let mut g = srv.lock().await;
+        *g = None;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    apply_server(app).await;
+}
+
+#[tauri::command]
 async fn pc_link(core: C<'_>, code: String) -> R<yokisfy_core::pc::PcServer> {
     core.pc_link(&code).await
 }
@@ -1599,7 +1640,7 @@ pub fn run() {
             search, album, home, stations, start_radio, play, toggle, set_playing, next, prev, seek, volume, enqueue, play_next, jump, queue_remove, shuffle, repeat,
             playlists, playlist, playlist_create, playlist_rename, playlist_delete, playlist_add, playlist_remove, liked, liked_ids, toggle_like,
             recent, downloads, download, format_sizes, delete_download, settings, set_setting, server_info, pc_library,
-            import_spotify, pc_link, party_join, data_info, radio_tracks, connect_devices, connect_switch, connect_fg, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, free_versions, download_as, ext_progress, ext_ended, ext_failed
+            import_spotify, pc_link, account_login, account_logout, party_join, data_info, radio_tracks, connect_devices, connect_switch, connect_fg, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, free_versions, download_as, ext_progress, ext_ended, ext_failed
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar Yokisfy");

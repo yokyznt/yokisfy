@@ -19,6 +19,7 @@ export const ui = $state({
   importing: null,
   scanning: null,
   lyrics: false,
+  nowOpen: typeof localStorage !== 'undefined' && localStorage.getItem('yk-nowOpen') === '0' ? false : undefined,
   fpMode: (typeof localStorage !== 'undefined' && localStorage.getItem('yk-fpMode')) || 'cover',
   fpSide: (typeof localStorage !== 'undefined' && localStorage.getItem('yk-fpSide')) || 'left',
   lyrStyle: (typeof localStorage !== 'undefined' && localStorage.getItem('yk-lyrStyle')) || 'glow',

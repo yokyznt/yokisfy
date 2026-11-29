@@ -28,8 +28,7 @@
       { label: ui.sleep ? `Temporizador · ${ui.sleep.label}` : 'Temporizador', icon: 'moon', sub: () => sleepItems() },
       { label: ui.eqOpen ? 'Ecualizador ✓' : 'Ecualizador', icon: 'eq', action: () => (ui.eqOpen = !ui.eqOpen) },
       ...(ui.settings.mobile ? [] : [
-        { label: 'Mini reproductor', icon: 'mini', action: () => api.openMini() },
-        { label: ui.nowOpen !== false && !ui.queueOpen ? 'Ahora suena ✓' : 'Ahora suena', icon: 'disc', action: () => { ui.queueOpen = false; ui.nowOpen = ui.nowOpen === false } }
+        { label: 'Mini reproductor', icon: 'mini', action: () => api.openMini() }
       ]),
       ...(t ? [{ label: 'Canción', icon: 'more', action: () => trackMenu(e, t) }] : [])
     ])

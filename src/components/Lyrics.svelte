@@ -6,18 +6,40 @@
   let box = $state()
   let rail = $state()
   let offset = $state(0)
+  let bh = $state(0)
+  let bw = $state(0)
 
-  let lines = $derived(lyr?.lines?.length ? lyr.lines : [])
+  let items = $derived.by(() => {
+    const ls = (lyr?.lines?.length ? lyr.lines : []).filter((l) => l.text.trim())
+    const out = []
+    if (!ls.length) return out
+    if (ls[0].start > 3) out.push({ gap: true, start: 0, end: ls[0].start, kind: 'start' })
+    ls.forEach((l, k) => {
+      out.push(l)
+      const next = ls[k + 1]
+      const end = Math.max(l.end, l.start + 1)
+      if (next && next.start - end > 4) out.push({ gap: true, start: end + 0.4, end: next.start, kind: 'pause' })
+    })
+    const last = ls[ls.length - 1]
+    const dur = player.duration || 0
+    out.push({ gap: true, start: Math.max(last.end, last.start + 1) + 0.6, end: dur > last.end + 2 ? dur : Math.max(last.end, last.start + 1) + 6, kind: 'end' })
+    return out
+  })
+
   let cur = $derived.by(() => {
     let i = -1
-    for (let k = 0; k < lines.length; k++) {
-      if (lines[k].start <= time + 0.08) i = k
+    for (let k = 0; k < items.length; k++) {
+      if (items[k].start <= time + 0.08) i = k
       else break
     }
     return i
   })
-  let gap = $derived(cur >= 0 && lines[cur] && time > lines[cur].end + 1.2 && (!lines[cur + 1] || lines[cur + 1].start - time > 2.5))
-  let intro = $derived(lines.length && cur < 0 && lines[0].start - time > 2)
+
+  let gapP = $derived.by(() => {
+    const it = items[cur]
+    if (!it?.gap) return 0
+    return Math.max(0, Math.min(1, (time - it.start) / Math.max(0.5, it.end - it.start)))
+  })
 
   function fill(line, wi) {
     const w = line.words[wi]
@@ -34,13 +56,21 @@
     return Math.max(0, Math.min(1, (next - w[0] - 0.25) / 1.1)).toFixed(2)
   }
 
+  function dot(k) {
+    const p = gapP * 3 - k
+    return Math.max(0, Math.min(1, p)).toFixed(2)
+  }
+
   $effect(() => {
     const i = cur < 0 ? 0 : cur
     style
+    items
+    bh
+    bw
     if (!rail || !box) return
     const el = rail.querySelector(`[data-l="${i}"]`)
     if (!el) return
-    offset = box.clientHeight * 0.42 - el.offsetTop - el.offsetHeight / 2
+    offset = box.clientHeight * (compact ? 0.4 : 0.5) - el.offsetTop - el.offsetHeight / 2
   })
 
   function jump(t) {
@@ -50,12 +80,13 @@
   }
 </script>
 
-<div class="ly" class:compact class:ly-auto={lyr?.auto} data-ls={style} bind:this={box}>
+<div class="ly" class:compact class:ly-auto={lyr?.auto} data-ls={style} bind:this={box} bind:clientHeight={bh} bind:clientWidth={bw}>
   <div class="ly-rail" bind:this={rail} style={`transform:translate3d(0,${offset}px,0)`}>
-    {#each lines as line, i (i)}
-      <button class="ly-line" class:on={i === cur && !gap} class:past={i < cur || (i === cur && gap)} class:near={Math.abs(i - cur) === 1} data-l={i} style={`--d:${Math.min(4, Math.abs(i - (cur < 0 ? 0 : cur)))}`} onclick={() => jump(line.start)}>
-        {#if !line.text.trim()}
-          <span class="ly-dots"><i></i><i></i><i></i></span>
+    {#each items as line, i (i)}
+      {@const d = i - (cur < 0 ? 0 : cur)}
+      <button class="ly-line" class:ly-gap={line.gap} class:on={i === cur} class:past={i < cur} class:next={d === 1} data-l={i} data-kind={line.kind} style={`--d:${Math.min(5, Math.abs(d))}`} onclick={() => jump(line.start)}>
+        {#if line.gap}
+          <span class="ly-dots" class:end={line.kind === 'end'}><i style={`--f:${i === cur ? dot(0) : i < cur ? 1 : 0}`}></i><i style={`--f:${i === cur ? dot(1) : i < cur ? 1 : 0}`}></i><i style={`--f:${i === cur ? dot(2) : i < cur ? 1 : 0}`}></i></span>
         {:else}
           {#each line.words as w, wi}
             {@const p = i === cur ? fill(line, wi) : i < cur ? 100 : 0}
@@ -65,5 +96,4 @@
       </button>
     {/each}
   </div>
-  {#if intro || gap}<div class="ly-wait"><span class="ly-dots big"><i></i><i></i><i></i></span></div>{/if}
 </div>

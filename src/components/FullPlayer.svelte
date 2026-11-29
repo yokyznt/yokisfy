@@ -14,6 +14,8 @@
 
   const STYLES = [
     ['glow', 'Brillo'],
+    ['neon', 'Neón'],
+    ['pop', 'Pop'],
     ['wave', 'Ola'],
     ['karaoke', 'Karaoke'],
     ['clean', 'Simple']
@@ -34,7 +36,16 @@
   let bg = $derived(ui.fpMode === 'visual' || ui.fpMode === 'black' ? ui.fpMode : 'cover')
   let t = $derived(player.track)
   let lyrOn = $derived(!!ui.lyrics && !!t && !t.live)
-  let side = $derived(ui.fpSide === 'right' ? 'right' : 'left')
+  const SIDES = [
+    ['left', 'Izquierda', 'back'],
+    ['split', 'Derecha', 'next'],
+    ['right', 'Esquina', 'mini'],
+    ['top', 'Arriba', 'up'],
+    ['none', 'Solo letra', 'lyrics']
+  ]
+  const ART = { left: 'min(34vw, 52vh)', split: 'min(36vw, 56vh)', right: 'min(24vw, 30vh)', top: 'min(17vh, 150px)' }
+  let side = $derived(SIDES.some((x) => x[0] === ui.fpSide) ? ui.fpSide : 'left')
+  let sideInfo = $derived(SIDES.find((x) => x[0] === side))
   let lstyle = $derived(STYLES.some((s) => s[0] === ui.lyrStyle) ? ui.lyrStyle : 'glow')
   let immersive = $derived(lyrOn || bg !== 'cover')
 
@@ -151,9 +162,9 @@
     </header>
 
     <div class="fx-stage">
-      {#if lyrOn ? hasLines : bg !== 'visual'}
+      {#if lyrOn ? hasLines && side !== 'none' : bg !== 'visual'}
         <div class="fx-art" class:fx-art-corner={lyrOn && hasLines && side === 'right'}>
-          <Cover src={t.cover} size={lyrOn && hasLines ? (side === 'right' ? 'min(24vw, 30vh)' : 'min(34vw, 52vh)') : 'min(80vw, 50vh)'} radius={16} />
+          <Cover src={t.cover} size={lyrOn && hasLines ? ART[side] : 'min(80vw, 50vh)'} radius={side === 'top' && lyrOn ? 12 : 16} />
           {#if lyrOn && hasLines}
             <div class="fx-art-meta">
               <strong>{t.title}</strong>
@@ -174,7 +185,7 @@
         {/each}
         <i class="fx-sep"></i>
         <button class="fx-big" onclick={() => save('lyrStyle', STYLES[(STYLES.findIndex((s) => s[0] === lstyle) + 1) % STYLES.length][0])}><Icon name="lyrics" size={24} /><span>{STYLES.find((s) => s[0] === lstyle)[1]}</span></button>
-        <button class="fx-big fx-side" onclick={() => save('fpSide', side === 'left' ? 'right' : 'left')}><Icon name={side === 'left' ? 'back' : 'mini'} size={24} /><span>{side === 'left' ? 'Izquierda' : 'Esquina'}</span></button>
+        <button class="fx-big fx-side" onclick={() => save('fpSide', SIDES[(SIDES.findIndex((x) => x[0] === side) + 1) % SIDES.length][0])}><Icon name={sideInfo[2]} size={24} /><span>{sideInfo[1]}</span></button>
       </aside>
     {/if}
 

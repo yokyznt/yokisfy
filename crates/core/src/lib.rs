@@ -312,15 +312,8 @@ impl Core {
                 return Ok(s);
             }
         }
-        let found = tokio::task::spawn_blocking(|| pc::discover(std::time::Duration::from_millis(1800))).await.unwrap_or_default();
-        for s in found.into_iter().filter(|s| s.name != me) {
-            if pc::call(&self.client, &s, "now", &serde_json::Value::Null).await.is_ok() {
-                let _ = self.lib.set_setting("pc_server", &serde_json::to_string(&s)?);
-                let _ = self.lib.set_setting("pc_code", &s.password);
-                return Ok(s);
-            }
-        }
-        Err(Error::Msg("No encontré tu PC. Abre Yokisfy en la PC (con internet) y escribe aquí el código que aparece en sus Ajustes.".into()))
+        let _ = me;
+        Err(Error::Msg(if code.is_some() { "PC sin conexión".into() } else { "Sin sesión".into() }))
     }
 
     pub async fn pc_by_code(&self, code: &str) -> Option<pc::PcServer> {
@@ -338,14 +331,13 @@ impl Core {
     pub async fn pc_link(&self, code: &str) -> Result<pc::PcServer> {
         let code = pc::clean_code(code);
         self.lib.set_setting("pc_code", &code)?;
-        let found = tokio::task::spawn_blocking(|| pc::discover(std::time::Duration::from_millis(1500))).await.unwrap_or_default();
-        for s in found.into_iter().filter(|s| s.password == code) {
-            if pc::call(&self.client, &s, "now", &serde_json::Value::Null).await.is_ok() {
-                let _ = self.lib.set_setting("pc_server", &serde_json::to_string(&s)?);
-                return Ok(s);
-            }
-        }
-        self.pc_by_code(&code).await.ok_or_else(|| Error::Msg("Ese código no respondió. Revisa que Yokisfy esté abierto en la PC y que el código sea el mismo.".into()))
+        self.pc_by_code(&code).await.ok_or_else(|| Error::Msg("PC sin conexión".into()))
+    }
+
+    pub fn account_code(user: &str, pass: &str) -> String {
+        use md5::Digest;
+        let h = md5::Md5::digest(format!("yokisfy-account:{}:{}", user.trim().to_lowercase(), pass).as_bytes());
+        h.iter().take(6).map(|b| format!("{b:02x}")).collect()
     }
 
     pub async fn pc_call(&self, action: &str, body: serde_json::Value) -> Result<serde_json::Value> {

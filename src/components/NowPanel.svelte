@@ -5,7 +5,7 @@
   import Cover from './Cover.svelte'
   import { api } from '../lib/api.js'
   import { ui, player, go } from '../lib/state.svelte.js'
-  import { like, outputMenu } from '../lib/actions.js'
+  import { like } from '../lib/actions.js'
   import Lyrics from './Lyrics.svelte'
   import { paletteFor } from '../lib/palette.js'
 
@@ -60,8 +60,7 @@
   <aside class="now" aria-label="Ahora suena">
     <header class="now-head">
       <strong>{t.album || 'Ahora suena'}</strong>
-      <button class="icon-btn sm" onclick={outputMenu} aria-label="Salida de audio" title="Salida de audio"><Icon name="output" size={16} /></button>
-      <button class="icon-btn sm" onclick={() => (ui.nowOpen = false)} aria-label="Cerrar panel"><Icon name="close" size={16} /></button>
+      <button class="icon-btn sm now-toggle" onclick={() => { ui.nowOpen = false; localStorage.setItem('yk-nowOpen', '0') }} aria-label="Ocultar panel" title="Ocultar panel"><Icon name="disc" size={18} /></button>
     </header>
     <button class="now-cover" onclick={() => (ui.fullPlayer = true)} aria-label="Abrir reproductor">
       {#key t.cover}<Cover src={t.cover} size="100%" radius={10} />{/key}
