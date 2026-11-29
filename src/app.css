@@ -6650,3 +6650,60 @@ body:has(.fp) .top {
     grid-template-rows: minmax(0, 1fr);
   }
 }
+
+.fx .fp-chrome {
+  transition: opacity 0.28s var(--ease), transform 0.28s var(--ease);
+}
+
+.fx-rail:not(.open) {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(18px, -50%) scale(0.96);
+}
+
+.fx-rail .fx-big {
+  transition: background 0.25s, color 0.25s, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s, opacity 0.3s;
+}
+
+.fx-rail.open .fx-big {
+  animation: fx-big-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fx-rail.open .fx-big:nth-child(2) { animation-delay: 30ms; }
+.fx-rail.open .fx-big:nth-child(3) { animation-delay: 60ms; }
+.fx-rail.open .fx-big:nth-child(5) { animation-delay: 90ms; }
+.fx-rail.open .fx-big:nth-child(6) { animation-delay: 120ms; }
+
+@keyframes fx-big-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.92);
+  }
+}
+
+.fx-art {
+  cursor: pointer;
+}
+
+.fx.fx-lyr-on .fx-art .cover {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s;
+}
+
+.fx.fx-lyr-on .fx-art:hover .cover {
+  transform: scale(1.02);
+}
+
+@media (max-width: 760px) {
+  .fx-rail:not(.open) {
+    transform: translateY(-10px) scale(0.96);
+  }
+  .fx-rail.open .fx-big {
+    animation-name: fx-big-in-m;
+  }
+  @keyframes fx-big-in-m {
+    from {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.92);
+    }
+  }
+}
