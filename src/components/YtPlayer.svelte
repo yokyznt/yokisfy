@@ -17,6 +17,8 @@
   let lastVid = null
   let loadAt = 0
   let fadeT = null
+  let startAt = 0
+  let startT = 0
 
   let active = $derived(!!player.track && player.track.source === 'youtube' && player.external && !player.device)
   let ids = $derived(active ? (player.track.formats || []).filter((f) => f.kind === 'yt').map((f) => f.url) : [])
@@ -64,7 +66,8 @@
     lastPos = 0
     lastState = -1
     loadAt = performance.now()
-    cmd(player.playing ? 'loadVideoById' : 'cueVideoById', [{ videoId: id, startSeconds: 0 }])
+    const at = performance.now() - startT < 8000 ? startAt : 0
+    cmd(player.playing ? 'loadVideoById' : 'cueVideoById', [{ videoId: id, startSeconds: Math.floor(at) }])
     fadeIn()
     setTimeout(() => active && player.playing && loadedId === id && cmd('playVideo'), 700)
   }
@@ -106,6 +109,8 @@
 
   $effect(() => {
     const un = listen('ext-seek', (e) => {
+      startAt = e.payload
+      startT = performance.now()
       if (!active) return
       lastPos = e.payload
       cmd('seekTo', [e.payload, true])
@@ -148,6 +153,11 @@
       } else if (i.playerState === 1 && !player.playing) api.setPlaying(true)
     }
     if (typeof i.currentTime === 'number') {
+      if (startAt > 2 && performance.now() - startT < 9000 && i.currentTime < startAt - 3) {
+        cmd('seekTo', [startAt, true])
+        return
+      }
+      if (startAt && i.currentTime >= startAt - 3) startAt = 0
       if (i.currentTime < 0.5 && lastPos > 2 && loadedId === lastVid) return
       lastPos = i.currentTime
       lastVid = loadedId

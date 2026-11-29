@@ -63,6 +63,7 @@ pub type Listener = Arc<dyn Fn(Event) + Send + Sync>;
 
 enum Cmd {
     Play(Vec<Track>, usize),
+    PlayAt(Vec<Track>, usize, f64, bool),
     Toggle,
     SetPlaying(bool),
     Next,
@@ -377,6 +378,27 @@ impl Player {
                                     e.fails = 0;
                                     queue_dirty = true;
                                     load(&mut e, &mut sink, &mut fading, short());
+                                }
+                                Cmd::PlayAt(tracks, start, at, playing) => {
+                                    e.queue = tracks;
+                                    let start = start.min(e.queue.len().saturating_sub(1));
+                                    e.rebuild_order(Some(start));
+                                    e.want_play = playing;
+                                    e.fails = 0;
+                                    queue_dirty = true;
+                                    load(&mut e, &mut sink, &mut fading, 0.0);
+                                    if at > 1.0 {
+                                        if e.external {
+                                            e.ext_pos = at;
+                                            e.ext_at = None;
+                                            listener(Event::ExtSeek(at));
+                                        } else {
+                                            e.pending_seek = Some(at);
+                                        }
+                                    }
+                                    if !playing {
+                                        sink.pause();
+                                    }
                                 }
                                 Cmd::Toggle => {
                                     if e.external {
@@ -701,6 +723,9 @@ impl Player {
     }
     pub fn play(&self, tracks: Vec<Track>, start: usize) {
         self.send(Cmd::Play(tracks, start))
+    }
+    pub fn play_at(&self, tracks: Vec<Track>, start: usize, at: f64, playing: bool) {
+        self.send(Cmd::PlayAt(tracks, start, at, playing))
     }
     pub fn toggle(&self) {
         self.send(Cmd::Toggle)

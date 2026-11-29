@@ -261,7 +261,7 @@ fn play_snap() -> Option<serde_json::Value> {
     let mut tracks = vec![track];
     tracks.extend(upcoming().into_iter().take(200));
     let playing = status.get("playing").and_then(|v| v.as_bool()).unwrap_or(false);
-    Some(json!({ "tracks": tracks, "position": now_position(&Some(status)), "playing": playing }))
+    Some(json!({ "tracks": tracks, "position": now_position(&Some(status)), "playing": playing, "ts": now_ms() }))
 }
 
 async fn take_over(core: Arc<Core>, snap: serde_json::Value) -> bool {
@@ -269,24 +269,26 @@ async fn take_over(core: Arc<Core>, snap: serde_json::Value) -> bool {
     if tracks.is_empty() {
         return false;
     }
-    let id = tracks[0].id.clone();
-    let pos = snap.get("position").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let mut pos = snap.get("position").and_then(|v| v.as_f64()).unwrap_or(0.0);
     let playing = snap.get("playing").and_then(|v| v.as_bool()).unwrap_or(true);
-    core.player.play(core.lib.resolve(tracks), 0);
-    for _ in 0..60 {
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-        let ready = LAST_STATUS.lock().ok().and_then(|g| g.clone()).map(|s| s.get("track").and_then(|t| t.get("id")).and_then(|v| v.as_str()) == Some(id.as_str()) && !s.get("loading").and_then(|v| v.as_bool()).unwrap_or(true)).unwrap_or(false);
-        if ready {
-            break;
+    if playing {
+        if let Some(ts) = snap.get("ts").and_then(|v| v.as_u64()) {
+            let d = (now_ms() as f64 - ts as f64) / 1000.0;
+            if (0.0..15.0).contains(&d) {
+                pos += d;
+            }
         }
     }
-    if pos > 2.0 {
-        core.player.seek(pos);
+    let dur = tracks[0].duration;
+    if dur > 0.0 && pos > dur - 2.0 {
+        pos = (dur - 2.0).max(0.0);
     }
-    if !playing {
-        core.player.set_playing(false);
-    }
+    core.player.play_at(core.lib.resolve(tracks), 0, pos, playing);
     true
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
 #[tauri::command]

@@ -99,7 +99,7 @@ fn snap_from_peer() -> Option<Value> {
             tracks.extend(q.get("tracks").and_then(|v| v.as_array()).cloned().unwrap_or_default().into_iter().skip(i + 1).take(200));
         }
     }
-    Some(json!({ "tracks": tracks, "position": s.get("position").cloned().unwrap_or(json!(0.0)), "playing": s.get("playing").cloned().unwrap_or(json!(true)) }))
+    Some(json!({ "tracks": tracks, "position": s.get("position").cloned().unwrap_or(json!(0.0)), "playing": s.get("playing").cloned().unwrap_or(json!(true)), "ts": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) }))
 }
 
 fn core(app: &AppHandle) -> Arc<Core> {
