@@ -2,6 +2,7 @@
   import ArtistLinks from './ArtistLinks.svelte'
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
+  import MeltCover from './MeltCover.svelte'
   import Lyrics from './Lyrics.svelte'
   import Visualizer from './Visualizer.svelte'
   import Volume from './Volume.svelte'
@@ -43,7 +44,7 @@
     ['top', 'Arriba', 'up'],
     ['none', 'Solo letra', 'lyrics']
   ]
-  const ART = { left: 'min(34vw, 52vh)', split: 'min(36vw, 56vh)', right: 'min(24vw, 30vh)', top: 'min(17vh, 150px)' }
+  const ART = { left: 'min(28vw, 48vh)', split: 'min(28vw, 48vh)', right: 'min(22vw, 26vh)', top: 'min(15vh, 130px)' }
   let side = $derived(SIDES.some((x) => x[0] === ui.fpSide) ? ui.fpSide : 'left')
   let sideInfo = $derived(SIDES.find((x) => x[0] === side))
   let lstyle = $derived(STYLES.some((s) => s[0] === ui.lyrStyle) ? ui.lyrStyle : 'glow')
@@ -112,17 +113,6 @@
     ui.fpIdle = !!ui.fullPlayer && idle && immersive
   })
 
-  let railOpen = $state(false)
-  let railT
-  function railShow() {
-    clearTimeout(railT)
-    railOpen = true
-  }
-  function railHide() {
-    clearTimeout(railT)
-    railT = setTimeout(() => (railOpen = false), 450)
-  }
-
   function save(k, v) {
     ui[k] = v
     try {
@@ -174,12 +164,12 @@
 
     <div class="fx-stage">
       {#if lyrOn ? hasLines && side !== 'none' : bg !== 'visual'}
-        <div class="fx-art" class:fx-art-corner={lyrOn && hasLines && side === 'right'} role="presentation" onmouseenter={railShow} onmouseleave={railHide} onclick={() => (railOpen ? railHide() : railShow())}>
-          <Cover src={t.cover} size={lyrOn && hasLines ? ART[side] : 'min(80vw, 50vh)'} radius={side === 'top' && lyrOn ? 12 : 16} />
+        <div class="fx-art" class:fx-art-corner={lyrOn && hasLines && side === 'right'}>
+          <MeltCover src={t.cover} size={lyrOn && hasLines ? ART[side] : 'min(80vw, 50vh)'} radius={side === 'top' && lyrOn ? 12 : 16} />
           {#if lyrOn && hasLines}
             <div class="fx-art-meta">
               <strong>{t.title}</strong>
-              <ArtistLinks name={t.artist} live={t.live} />
+              <span class="fx-artists"><ArtistLinks name={t.artist} live={t.live} /></span>
             </div>
           {/if}
         </div>
@@ -190,7 +180,7 @@
     </div>
 
     {#if lyrOn}
-      <aside class="fx-rail fp-chrome" class:open={railOpen || side === 'none' || !hasLines} aria-label="Vista" onmouseenter={railShow} onmouseleave={railHide}>
+      <aside class="fx-rail fp-chrome" class:open={!(idle && immersive)} aria-label="Vista">
         {#each BGS as [k, label, icon] (k)}
           <button class="fx-big" class:on={bg === k} onclick={() => save('fpMode', k)} aria-pressed={bg === k}><Icon name={icon} size={24} /><span>{label}</span></button>
         {/each}

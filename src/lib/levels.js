@@ -9,6 +9,7 @@ let peak = 0.2
 const bpk = new Array(9).fill(0.05)
 let prev = new Array(8).fill(0)
 let slow = 0.3
+let lowAvg = 0.3
 let long = 0.3
 let silent = 0
 const android = /android/i.test(navigator.userAgent)
@@ -66,7 +67,7 @@ async function poll() {
     busy = false
   }
   if (!v) return
-  const k = (a, b) => (b > a ? a + (b - a) * 0.6 : a + (b - a) * 0.18)
+  const k = (a, b) => (b > a ? a + (b - a) * 0.8 : a + (b - a) * 0.26)
   const prevLow = lv.low
   lv.rms = k(lv.rms, Math.min(v.rms, 1.6))
   lv.low = k(lv.low, Math.min(v.low, 1.6))
@@ -84,7 +85,8 @@ async function poll() {
   slow += (v.rms - slow) * 0.02
   long = Math.max(long * 0.9995, slow, 0.1)
   lv.mood += (Math.min(slow / long, 1) - lv.mood) * 0.05
-  lv.beat = Math.max(lv.beat * 0.86, lv.low - prevLow > 0.12 ? 1 : 0)
+  lowAvg += (lv.low - lowAvg) * 0.05
+  lv.beat = Math.max(lv.beat * 0.84, lv.low - prevLow > 0.09 && lv.low > lowAvg * 1.12 ? Math.min(1.2, 0.6 + (lv.low - lowAvg) * 2) : 0)
 }
 
 export function useLevels() {

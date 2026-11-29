@@ -5736,7 +5736,7 @@ a:focus-visible {
 .fx-art-meta {
   display: grid;
   gap: 6px;
-  max-width: min(34vw, 52vh);
+  max-width: min(28vw, 48vh);
   color: #fff;
 }
 
@@ -6705,5 +6705,115 @@ body:has(.fp) .top {
       opacity: 0;
       transform: translateY(-10px) scale(0.92);
     }
+  }
+}
+
+.melt {
+  position: relative;
+  flex: none;
+}
+
+.melt-c {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 165%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+.melt-c.on {
+  opacity: 1;
+}
+
+.fx-art {
+  cursor: default;
+}
+
+.fx.fx-lyr-on .fx-art:hover .cover {
+  transform: none;
+}
+
+.fx.fx-lyr-on .fx-stage {
+  column-gap: clamp(24px, 3vw, 64px);
+  padding-left: clamp(20px, 4vw, 80px);
+  padding-right: clamp(20px, 4vw, 96px);
+}
+
+.fx[data-side='left'].fx-lyr-on .ly-line,
+.fx[data-side='split'].fx-lyr-on .ly-line {
+  font-size: clamp(38px, 4.9vw, 108px);
+  line-height: 1.1;
+}
+
+.fx[data-side='right'].fx-lyr-on .ly-line,
+.fx[data-side='top'].fx-lyr-on .ly-line {
+  font-size: clamp(40px, 5.6vw, 120px);
+  line-height: 1.08;
+}
+
+.fx[data-side='none'].fx-lyr-on .ly-line {
+  font-size: clamp(44px, 6.6vw, 140px);
+  line-height: 1.06;
+}
+
+.fx .ly-rail {
+  gap: clamp(10px, 2vh, 22px);
+}
+
+.fx .fx-lyr .ly-rail {
+  padding: 0;
+}
+
+.fx[data-side='right'] .fx-lyr .ly-rail {
+  padding-right: calc(min(22vw, 26vh) + 24px);
+}
+
+.fx-art-meta .fx-artists {
+  display: block;
+  line-height: 1.35;
+}
+
+@media (max-width: 760px) {
+  .fx[data-side='left'].fx-lyr-on .ly-line,
+  .fx[data-side='split'].fx-lyr-on .ly-line,
+  .fx[data-side='right'].fx-lyr-on .ly-line,
+  .fx[data-side='top'].fx-lyr-on .ly-line {
+    font-size: clamp(30px, 9.4vw, 46px);
+  }
+  .fx[data-side='none'].fx-lyr-on .ly-line {
+    font-size: clamp(32px, 10.4vw, 50px);
+  }
+}
+
+.fx.immersive.fx-lyr-on .fx-stage {
+  padding-top: 8px;
+  padding-bottom: 150px;
+  transition: padding 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fx.immersive.idle.fx-lyr-on .fx-stage {
+  padding-bottom: 40px;
+}
+
+.fx.fx-lyr-on .ly {
+  mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 86%, transparent 100%);
+}
+
+.fx-art-meta {
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 760px) {
+  .fx.immersive.fx-lyr-on .fx-stage {
+    padding-top: 84px;
+    padding-bottom: 250px;
+  }
+  .fx.immersive.idle.fx-lyr-on .fx-stage {
+    padding-top: 56px;
+    padding-bottom: 56px;
   }
 }

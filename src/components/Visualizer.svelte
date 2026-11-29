@@ -46,6 +46,10 @@ mat2 rot2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 vec3 pal(float x){x=fract(x+ce*.4);return x<.33?mix(c1,c2,x*3.):x<.66?mix(c2,c3,(x-.33)*3.):mix(c3,c1,(x-.66)*3.);}
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*r)/min(r.x,r.y);
+  uv*=1.-bt*.09-lo*.05;
+  uv=rot2(sin(t*.23)*.3+lo*.18)*uv;
+  uv+=vec2(sin(uv.y*3.1+t*1.9+lo*2.2),cos(uv.x*2.7-t*1.6+bt))*(.06+lo*.16+bt*.1);
+  uv+=vec2(sin(uv.y*7.3-t*2.6),sin(uv.x*6.1+t*2.2))*(.018+hi*.05+fx*.03);
   vec3 col;
   if(mode==0){
     vec2 q=vec2(fbm(uv*1.6+t*.05),fbm(uv*1.6-t*.04+4.));
@@ -158,6 +162,8 @@ vec3 hue(vec3 c,float a){vec3 k=vec3(.57735);float ca=cos(a);return c*ca+cross(k
 void main(){
   vec2 asp=vec2(r.x/r.y,1.);
   vec2 p=(gl_FragCoord.xy/r-.5)*asp;
+  p+=vec2(sin(p.y*4.2+t*1.7+lo*2.),cos(p.x*3.6-t*1.4))*(.025+lo*.07+bt*.05);
+  p+=vec2(sin(p.y*9.-t*2.4),sin(p.x*8.3+t*2.1))*(.008+hi*.025);
   float d=length(p),a=atan(p.y,p.x);
   vec2 q=p;
   float decay=.955;
@@ -250,6 +256,7 @@ uniform sampler2D cur;uniform vec2 r;uniform float t;uniform float bt;uniform fl
 void main(){
   vec2 asp=vec2(r.x/r.y,1.);
   vec2 uv=gl_FragCoord.xy/r;
+  uv+=vec2(sin(uv.y*9.+t*2.3),cos(uv.x*8.-t*1.9))*(.003+lo*.009+bt*.006);
   vec2 p=(uv-.5)*asp;
   if(mode==9||mode==13){
     float k=mode==9?6.:8.;
@@ -387,7 +394,7 @@ void main(){
     const draw = (now) => {
       const m = curMode()
       const l = levels()
-      clock += ((now - last) / 1000) * (0.35 + l.mood * 0.5 + l.rms * 0.6)
+      clock += Math.min(0.1, (now - last) / 1000) * (0.55 + l.mood * 0.6 + l.rms * 1.3 + l.beat * 1.6)
       last = now
       const cols = [rgb(colors[0]), rgb(colors[1]), rgb(colors[2])]
       const PF = m >= 7 && m < 20 ? pf(m) : null
