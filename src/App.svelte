@@ -145,7 +145,7 @@
     </div>
     <div class="side-lists">
       <button class="side-pl" class:on={ui.view.name === 'liked'} onclick={() => go('liked')} title="Tus me gusta">
-        <span class="pl-art liked"><Icon name="heartFill" size={14} /></span><span class="side-name">Tus me gusta</span>
+        <span class="pl-art liked"><Icon name="heartFill" size={14} /></span><span class="side-name">Me gusta</span>
       </button>
       {#each ui.playlists as p (p.id)}
         <button class="side-pl" class:on={ui.view.name === 'playlist' && ui.view.param === p.id} onclick={() => go('playlist', p.id)} title={p.name}>

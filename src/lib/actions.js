@@ -129,7 +129,7 @@ export async function playFromSearch(t) {
   if (t.live) return
   try {
     const more = await api.radioTracks(t)
-    if (more.length && player.track?.id === t.id) await api.enqueue(more)
+    if (more.length && player.track?.id === t.id) await api.enqueue(more, true)
   } catch {}
 }
 
@@ -137,7 +137,7 @@ export async function startRadio(t) {
   toast('Buscando música parecida…')
   try {
     const n = await api.startRadio(t)
-    toast(n ? `Radio de ${t.artist}: ${n} canciones` : 'No encontré canciones parecidas')
+    toast(n ? `Radio de ${t.artist}: ${n} canciones` : 'Sin canciones parecidas')
   } catch (e) {
     toast(String(e))
   }
@@ -191,7 +191,7 @@ export async function outputMenu(e) {
     if (linked) {
       const d = await api.devices().catch(() => null)
       const out = d?.outputs
-      const pc = d?.peer?.name || 'Tu PC'
+      const pc = d?.peer?.name || 'PC'
       if (out) {
         const pick = async (id, name) => {
           if (!remote) await api.switchTo('peer')
@@ -200,15 +200,15 @@ export async function outputMenu(e) {
         }
         items.push({ label: `${remote && !out.current ? '✓ ' : ''}${pc} · predeterminada`, icon: 'output', action: () => pick(null, null) })
         for (const o of out.list) items.push({ label: `${remote && out.current === o.id ? '✓ ' : ''}${pc} · ${o.name}`, icon: 'output', action: () => pick(o.id, o.name) })
-      } else items.push({ label: `${pc} · no responde ahorita`, icon: 'output', action: () => toast('Abre Yokisfy en tu PC y revisa que tenga internet') })
+      } else items.push({ label: `${pc} · no responde ahorita`, icon: 'output', action: () => toast('PC sin respuesta') })
     }
     return openMenu(ev, items)
   }
   const [r, tv, d] = await Promise.all([api.audioOutputs(), api.tvCurrent().catch(() => null), api.devices().catch(() => null)])
   const findTv = async () => {
-    toast('Buscando teles en tu casa…')
+    toast('Buscando teles…')
     const list = await api.tvList()
-    if (!list.length) return toast('No encontré teles. Revisa que la tele esté prendida y en el mismo Wi‑Fi que la PC')
+    if (!list.length) return toast('Sin teles en la red')
     openMenu(ev, list.map((t) => ({ label: t.name, icon: 'output', action: async () => { if (remote) await api.switchTo('here'); await api.tvConnect(t); toast(`Sonando en ${t.name}`) } })))
   }
   const pick = async (id, name) => {
@@ -222,6 +222,6 @@ export async function outputMenu(e) {
     tv ? { label: `✓ ${tv.name} · dejar de mandar a la tele`, icon: 'output', action: async () => { await api.tvDisconnect(); toast('Volvió a sonar en la PC') } } : { label: 'Mandar a la tele…', icon: 'output', action: findTv }
   ]
   if (d?.peer) items.push({ label: `${remote ? '✓ ' : ''}${d.peer.name}`, icon: 'output', action: async () => { if (remote) return; await api.switchTo('peer'); toast(`Ahora suena en ${d.peer.name}`) } })
-  else items.push({ label: 'Tu celular · abre Yokisfy en él para verlo aquí', icon: 'output', action: () => toast('Une tu celular con el código de Ajustes y ábrelo') })
+  else items.push({ label: 'Celular · sin conexión', icon: 'output', action: () => toast('Vincular en Ajustes') })
   openMenu(ev, items)
 }

@@ -51,7 +51,6 @@
   let liked = $derived(t ? !!ui.liked[t.id] : false)
 
   function openLyrics() {
-    ui.fpMode = 'lyrics'
     ui.lyrics = true
     ui.fullPlayer = true
   }

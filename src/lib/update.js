@@ -11,7 +11,7 @@ export async function checkUpdate(manual = false) {
     }
     ui.update = { ...info, state: 'ready', progress: 0 }
   } catch {
-    if (manual) toast('No pude revisar si hay versión nueva')
+    if (manual) toast('Sin conexión con actualizaciones')
   }
 }
 

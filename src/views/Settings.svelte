@@ -84,7 +84,7 @@
   async function toggleSaver() {
     await save('data_saver', saver ? 'off' : 'on')
     if (!saver) return
-    toast(ui.metered ? 'Listo: con datos solo suena lo descargado' : 'Listo: bajando tus favoritas y tus mixes con el Wi‑Fi')
+    toast(ui.metered ? 'Con datos: solo descargado' : 'Descargando favoritas y mixes con Wi‑Fi')
     setTimeout(loadData, 4000)
   }
   function size(b) {
@@ -122,7 +122,7 @@
     </div>
     {#if !ui.settings.mobile}
       <div class="set-row">
-        <span class="set-name">Mostrar en Discord lo que escucho<small class="set-net" class:ok={srv.discord_state === 'showing'}>{srv.discord_state === 'showing' ? 'Listo: tu perfil muestra lo que suena' : srv.discord_state === 'no_discord' ? 'Abre Discord en esta PC para que se vea' : 'En tu perfil sale «Escuchando …» con la portada'}</small></span>
+        <span class="set-name">Estado en Discord<small class="set-net" class:ok={srv.discord_state === 'showing'}>{srv.discord_state === 'showing' ? 'Listo: tu perfil muestra lo que suena' : srv.discord_state === 'no_discord' ? 'Abre Discord en esta PC para que se vea' : 'En tu perfil sale «Escuchando …» con la portada'}</small></span>
         <button class="switch" role="switch" aria-checked={ui.settings.discord !== 'off'} aria-label="Mostrar en Discord" onclick={() => save('discord', ui.settings.discord === 'off' ? 'on' : 'off')}><i></i></button>
       </div>
       {#if ui.settings.discord !== 'off' && srv.discord === false}
@@ -188,7 +188,7 @@
       </div>
       <div class="set-row">
         <span class="set-name">Conexión por internet
-          <small class="set-net" class:ok={srv.public}>{srv.public ? 'Listo: tu celular te encuentra desde cualquier lugar' : srv.tunnel || 'Conectando…'}</small>
+          <small class="set-net" class:ok={srv.public}>{srv.public ? 'Accesible desde cualquier red' : srv.tunnel || 'Conectando…'}</small>
         </span>
       </div>
     {:else if ui.settings.mobile}
@@ -205,7 +205,7 @@
 
   <section class="set">
     <h2 class="label">Modo sin datos</h2>
-    <p class="set-help">Con Wi‑Fi se bajan solas tus favoritas y tus mixes. Con datos solo suena lo que ya está descargado, así no gastas tus megas.</p>
+    <p class="set-help">Wi‑Fi: descarga automática de favoritas y mixes. Datos: solo lo descargado.</p>
     <div class="set-row">
       <span class="set-name">Modo sin datos · <span class="set-val">{ui.metered ? 'ahorita con datos' : 'ahorita con Wi‑Fi'}</span></span>
       <button class="switch" role="switch" aria-checked={saver} aria-label="Modo sin datos" onclick={toggleSaver}><i></i></button>

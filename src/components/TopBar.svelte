@@ -93,7 +93,7 @@
     <div class="top-wrap" bind:this={box}>
       <label class="top-search">
         <Icon name="search" size={20} />
-        <input bind:value={q} oninput={input} onfocus={() => q.trim() && (open = true)} onkeydown={key} placeholder="¿Qué quieres escuchar?" aria-label="Buscar" spellcheck="false" autocomplete="off" role="combobox" aria-expanded={open && !!q.trim()} aria-controls="qs-list" />
+        <input bind:value={q} oninput={input} onfocus={() => q.trim() && (open = true)} onkeydown={key} placeholder="Buscar" aria-label="Buscar" spellcheck="false" autocomplete="off" role="combobox" aria-expanded={open && !!q.trim()} aria-controls="qs-list" />
         {#if busy}<span class="spin sm"></span>{:else if q}<button class="icon-btn sm" onclick={() => { q = ''; input() }} aria-label="Borrar"><Icon name="close" size={16} /></button>{/if}
       </label>
       {#if open && q.trim()}
@@ -102,7 +102,7 @@
             {#each res.tracks as t, i (t.id)}
               <button class="qs-row" class:on={sel === i} role="option" aria-selected={sel === i} onpointerenter={() => (sel = i)} onclick={() => pick({ k: 't', t })}>
                 <Cover src={t.cover} size={40} radius={6} />
-                <span class="qs-t"><b>{t.title}</b><small>{i < res.local ? 'En tu biblioteca · ' : ''}{t.artist}</small></span>
+                <span class="qs-t"><b>{t.title}</b><small>{i < res.local ? 'Biblioteca · ' : ''}{t.artist}</small></span>
                 <Icon name="play" size={16} />
               </button>
             {/each}

@@ -149,7 +149,7 @@
       const p = await api.saveImage(`Mi ${year} en Yokisfy`, cv.toDataURL('image/png'))
       toast(`Imagen guardada en ${p}`)
     } catch (e) {
-      toast('No pude guardar la imagen: ' + e)
+      toast('Error al guardar: ' + e)
     }
     saving = false
   }
@@ -170,12 +170,12 @@
     {#key slide}
       <div class="wr-s">
         {#if slide === 'empty'}
-          <h1>Aún no hay suficiente música este año</h1>
+          <h1>Sin suficiente música este año</h1>
           <p>Pon canciones y regresa: aquí verás tu resumen.</p>
         {:else if slide === 'intro'}
           <p class="wr-k">Tu año en música</p>
           <h1 class="wr-huge">{year}</h1>
-          <p>Toca a la derecha para avanzar</p>
+          <p>Toque a la derecha · siguiente</p>
         {:else if slide === 'minutes'}
           <p class="wr-k">Este año escuchaste</p>
           <h1 class="wr-huge mono">{s.minutes.toLocaleString('es-MX')}</h1>

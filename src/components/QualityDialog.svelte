@@ -42,7 +42,7 @@
   <div class="dlg-back" onpointerdown={() => done(false)} aria-hidden="true"></div>
   <div class="dlg qd" role="dialog" aria-modal="true" aria-label="Calidad de descarga" onkeydown={(e) => e.key === 'Escape' && done(false)} tabindex="-1">
     <h3>{q.tracks.length > 1 ? `Descargar ${q.tracks.length} canciones` : `Descargar «${q.tracks[0].title}»`}</h3>
-    <p class="qd-sub">Elige la calidad. {measuring ? 'Midiendo el peso real…' : 'Los pesos con ~ son aproximados.'}</p>
+    <p class="qd-sub">{measuring ? 'Midiendo peso real…' : 'Pesos con ~ aproximados'}</p>
     <div class="qd-list" role="radiogroup">
       {#each rows as r, i (r.k)}
         <button class="qd-row" class:on={sel === r.k} role="radio" aria-checked={sel === r.k} onclick={() => (sel = r.k)} ondblclick={() => { sel = r.k; done(true) }}>

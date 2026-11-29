@@ -1,4 +1,5 @@
 mod connect;
+mod taste;
 #[cfg(windows)]
 mod route;
 #[cfg(desktop)]
@@ -37,12 +38,13 @@ async fn stations(core: C<'_>, q: String) -> R<Vec<Track>> {
 
 #[tauri::command]
 async fn radio_tracks(core: C<'_>, track: Track) -> R<Vec<Track>> {
-    Ok(core.radio_for(&track, &[]).await)
+    Ok(taste::filter(&core, core.radio_for(&track, &[track.id.clone()]).await))
 }
 
 #[tauri::command]
 async fn start_radio(core: C<'_>, track: Track) -> R<usize> {
-    let more = core.radio_for(&track, &[]).await;
+    let more = taste::filter(&core, core.radio_for(&track, &[track.id.clone()]).await);
+    taste::set_radio(true);
     let mut q = vec![track];
     q.extend(more);
     let n = q.len();
@@ -55,6 +57,7 @@ fn play(app: AppHandle, core: C<'_>, tracks: Vec<Track>, start: usize) {
     if connect::route(&app, "tracks", json!({ "tracks": &tracks, "start": start })) {
         return;
     }
+    taste::set_radio(false);
     core.play(tracks, start)
 }
 
@@ -79,6 +82,7 @@ fn next(app: AppHandle, core: C<'_>) {
     if connect::route(&app, "next", json!({})) {
         return;
     }
+    taste::user_next(&app);
     core.player.next()
 }
 
@@ -122,10 +126,16 @@ fn get_boost(core: C<'_>) -> f32 {
 }
 
 #[tauri::command]
-fn enqueue(app: AppHandle, core: C<'_>, tracks: Vec<Track>) {
-    if connect::route(&app, "enqueue", json!({ "tracks": &tracks })) {
+fn enqueue(app: AppHandle, core: C<'_>, tracks: Vec<Track>, radio: Option<bool>) {
+    if connect::route(&app, "enqueue", json!({ "tracks": &tracks, "radio": radio })) {
         return;
     }
+    let tracks = if radio == Some(true) {
+        taste::set_radio(true);
+        taste::filter(&core, tracks)
+    } else {
+        tracks
+    };
     core.player.enqueue(core.lib.resolve(tracks))
 }
 
@@ -599,7 +609,7 @@ static VOTES: std::sync::Mutex<Option<std::collections::HashMap<String, (std::co
 
 fn upcoming() -> Vec<serde_json::Value> {
     let Some(q) = LAST_QUEUE.lock().ok().and_then(|g| g.clone()) else { return vec![] };
-    let i = q.get("index").and_then(|v| v.as_u64()).map(|v| v as usize);
+    let i = LAST_STATUS.lock().ok().and_then(|g| g.as_ref().and_then(|s| s.get("index").and_then(|v| v.as_u64()))).or_else(|| q.get("index").and_then(|v| v.as_u64())).map(|v| v as usize);
     let all = q.get("tracks").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     match i {
         Some(i) => all.into_iter().skip(i + 1).collect(),
@@ -1437,8 +1447,12 @@ pub fn run() {
                     }
                     let _ = match e {
                         Event::Status(s) => {
+                            let sv = serde_json::to_value(&s).ok();
                             if let Ok(mut g) = LAST_STATUS.lock() {
-                                *g = serde_json::to_value(&s).ok();
+                                *g = sv.clone();
+                            }
+                            if let Some(v) = &sv {
+                                taste::on_status(&h, v);
                             }
                             if let Ok(mut g) = LAST_AT.lock() {
                                 *g = Some(std::time::Instant::now());
@@ -1484,7 +1498,8 @@ pub fn run() {
                                 if core.lib.setting("autoplay").as_deref() == Some("off") {
                                     return;
                                 }
-                                let more = core.radio_for(&t, &ids).await;
+                                let more = taste::filter(&core, core.radio_for(&t, &ids).await);
+                                taste::set_radio(true);
                                 if !more.is_empty() {
                                     let _ = h2.emit("autoradio", &t.artist);
                                     core.play(more, 0);

@@ -12,6 +12,18 @@
   import { sleepItems } from '../lib/sleep.js'
   import { paletteFor } from '../lib/palette.js'
 
+  const STYLES = [
+    ['glow', 'Brillo'],
+    ['wave', 'Ola'],
+    ['karaoke', 'Karaoke'],
+    ['clean', 'Simple']
+  ]
+  const BGS = [
+    ['cover', 'Portada', 'disc'],
+    ['visual', 'Efectos', 'spark'],
+    ['black', 'Negro', 'moon']
+  ]
+
   let now = $state(performance.now())
   let drag = $state(null)
   let idle = $state(false)
@@ -19,9 +31,12 @@
   let preset = $state(0)
   let idleTimer
 
-  let mode = $derived(ui.fpMode || 'cover')
-  let immersive = $derived(mode !== 'cover')
+  let bg = $derived(ui.fpMode === 'visual' || ui.fpMode === 'black' ? ui.fpMode : 'cover')
   let t = $derived(player.track)
+  let lyrOn = $derived(!!ui.lyrics && !!t && !t.live)
+  let side = $derived(ui.fpSide === 'right' ? 'right' : 'left')
+  let lstyle = $derived(STYLES.some((s) => s[0] === ui.lyrStyle) ? ui.lyrStyle : 'glow')
+  let immersive = $derived(lyrOn || bg !== 'cover')
 
   $effect(() => {
     if (!ui.fullPlayer) return
@@ -44,15 +59,21 @@
 
   let lyr = $state(null)
   let lyrFor = $state(null)
+  let hasLines = $derived(!!lyr && lyr !== 'loading' && !lyr.instrumental && !!lyr.lines?.length)
 
   $effect(() => {
-    if (mode !== 'lyrics' || !t || t.live || lyrFor === t.id) return
+    if (!lyrOn || !t || lyrFor === t.id) return
     const id = t.id
     lyrFor = id
     lyr = 'loading'
-    api.lyrics(t).then((l) => {
-      if (lyrFor === id) lyr = l
-    })
+    api.lyrics(t).then(
+      (l) => {
+        if (lyrFor === id) lyr = l
+      },
+      () => {
+        if (lyrFor === id) lyr = null
+      }
+    )
   })
 
   $effect(() => {
@@ -66,7 +87,7 @@
   function wake() {
     idle = false
     clearTimeout(idleTimer)
-    if (immersive) idleTimer = setTimeout(() => (idle = true), 2600)
+    if (immersive) idleTimer = setTimeout(() => (idle = true), 3200)
   }
 
   $effect(() => {
@@ -80,9 +101,25 @@
     ui.fpIdle = !!ui.fullPlayer && idle && immersive
   })
 
-  function setMode(m) {
-    ui.fpMode = mode === m ? 'cover' : m
-    ui.lyrics = ui.fpMode === 'lyrics'
+  function save(k, v) {
+    ui[k] = v
+    try {
+      localStorage.setItem('yk-' + k, v)
+    } catch {}
+  }
+
+  function toggleLyrics() {
+    ui.lyrics = !ui.lyrics
+    if (ui.lyrics) ui.fpMode = bg
+  }
+
+  function moreMenu(e) {
+    openMenu(e, [
+      { label: ui.sleep ? `Temporizador · ${ui.sleep.label}` : 'Temporizador', icon: 'moon', sub: () => sleepItems() },
+      ...(ui.settings.mobile ? [{ label: 'Modo coche', icon: 'car', action: () => { ui.fullPlayer = false; ui.car = true } }] : []),
+      { label: 'Fondo', icon: 'spark', sub: () => BGS.map(([k, label, icon]) => ({ label: bg === k ? `${label} ✓` : label, icon, action: () => save('fpMode', k) })) },
+      { label: 'Canción', icon: 'more', action: () => trackMenu(e, t) }
+    ])
   }
 
   function key(e) {
@@ -99,57 +136,58 @@
 <svelte:window onkeydown={key} />
 
 {#if ui.fullPlayer && t}
-  <section class="fp" class:vbg={t.source === 'youtube' && mode !== 'visual' && ui.settings.yt_video !== 'off'} class:immersive class:idle={idle && immersive} class:m-lyrics={mode === 'lyrics'} class:m-visual={mode === 'visual'} aria-label="Reproductor" onmousemove={wake} onpointerdown={wake} ontouchstart={wake}>
-    {#if mode === 'visual'}
+  <section class="fp fx" class:vbg={t.source === 'youtube' && bg === 'cover' && ui.settings.yt_video !== 'off'} class:immersive class:idle={idle && immersive} class:m-lyrics={lyrOn} class:m-visual={bg === 'visual'} class:fx-black={bg === 'black'} class:fx-lyr-on={lyrOn && hasLines} data-side={side} data-ls={lstyle} aria-label="Reproductor" onmousemove={wake} onpointerdown={wake} ontouchstart={wake}>
+    {#if bg === 'visual'}
       <Visualizer {colors} {preset} />
-    {:else}
+      {#if !lyrOn}<button class="fp-viz-hit" onclick={() => (preset = (preset + 1) % 3)} aria-label="Cambiar animación"></button>{/if}
+    {:else if bg === 'cover'}
       <CoverFlow cover={t.cover} {colors} />
     {/if}
 
     <header class="fp-head fp-chrome">
-      <button class="icon-btn" onclick={() => (ui.fullPlayer = false)} aria-label="Cerrar"><Icon name="down" size={24} /></button>
+      <button class="icon-btn" onclick={() => (ui.fullPlayer = false)} aria-label="Cerrar"><Icon name="down" size={26} /></button>
       <span class="label">{t.album}</span>
-      <button class="icon-btn" onclick={(e) => trackMenu(e, t)} aria-label="Más opciones"><Icon name="more" size={20} /></button>
+      <button class="icon-btn" onclick={moreMenu} aria-label="Más opciones"><Icon name="more" size={22} /></button>
     </header>
 
-    {#if mode === 'lyrics'}
-      <div class="fp-lyr">
-        {#if lyr === 'loading'}
-          <p class="lyr-note">Buscando la letra…</p>
-        {:else if !lyr}
-          <p class="lyr-note">No encontré la letra de esta canción.</p>
-        {:else if lyr.instrumental}
-          <p class="lyr-note">Instrumental ♪</p>
-        {:else if lyr.lines?.length}
-          <Lyrics {lyr} time={pos} />
-        {:else}
-          <p class="lyr-plain">{lyr.plain}</p>
-        {/if}
-      </div>
-    {:else if mode === 'visual'}
-      <button class="fp-viz-hit" onclick={() => (preset = (preset + 1) % 3)} aria-label="Cambiar animación"></button>
-      <div class="fp-viz-meta fp-chrome">
-        <Cover src={t.cover} size={64} radius={10} />
-        <div>
-          <strong>{t.title}</strong>
-          <span>{t.artist}</span>
+    <div class="fx-stage">
+      {#if lyrOn ? hasLines : bg !== 'visual'}
+        <div class="fx-art" class:fx-art-corner={lyrOn && hasLines && side === 'right'}>
+          <Cover src={t.cover} size={lyrOn && hasLines ? (side === 'right' ? 'min(24vw, 30vh)' : 'min(34vw, 52vh)') : 'min(80vw, 50vh)'} radius={16} />
+          {#if lyrOn && hasLines}
+            <div class="fx-art-meta">
+              <strong>{t.title}</strong>
+              <ArtistLinks name={t.artist} live={t.live} />
+            </div>
+          {/if}
         </div>
-      </div>
-    {:else}
-      <div class="fp-art"><Cover src={t.cover} size="min(78vw, 46vh)" radius={14} /></div>
+      {/if}
+      {#if lyrOn && hasLines}
+        <div class="fx-lyr"><Lyrics {lyr} time={pos} style={lstyle} /></div>
+      {/if}
+    </div>
+
+    {#if lyrOn}
+      <aside class="fx-rail fp-chrome" aria-label="Vista">
+        {#each BGS as [k, label, icon] (k)}
+          <button class="fx-big" class:on={bg === k} onclick={() => save('fpMode', k)} aria-pressed={bg === k}><Icon name={icon} size={24} /><span>{label}</span></button>
+        {/each}
+        <i class="fx-sep"></i>
+        <button class="fx-big" onclick={() => save('lyrStyle', STYLES[(STYLES.findIndex((s) => s[0] === lstyle) + 1) % STYLES.length][0])}><Icon name="lyrics" size={24} /><span>{STYLES.find((s) => s[0] === lstyle)[1]}</span></button>
+        <button class="fx-big fx-side" onclick={() => save('fpSide', side === 'left' ? 'right' : 'left')}><Icon name={side === 'left' ? 'back' : 'mini'} size={24} /><span>{side === 'left' ? 'Izquierda' : 'Esquina'}</span></button>
+      </aside>
     {/if}
 
     <div class="fp-bottom fp-chrome">
-      {#if mode === 'cover'}
+      {#if !immersive}
         <div class="fp-meta">
           <div>
             <h2>{#if t.albumId}<button onclick={() => go('album', t.albumId)}>{t.title}</button>{:else}{t.title}{/if}</h2>
             <p><ArtistLinks name={t.artist} live={t.live} /></p>
-            {#if t.album && t.albumId}<button class="fp-album link-artist" onclick={() => go('album', t.albumId)}>{t.album}</button>{/if}
           </div>
-          <button class="icon-btn like" class:on={ui.liked[t.id]} onclick={() => like(t)} aria-label="Me gusta"><Icon name={ui.liked[t.id] ? 'heartFill' : 'heart'} size={24} /></button>
+          <button class="icon-btn like" class:on={ui.liked[t.id]} onclick={() => like(t)} aria-label="Me gusta"><Icon name={ui.liked[t.id] ? 'heartFill' : 'heart'} size={26} /></button>
         </div>
-      {:else}
+      {:else if !(lyrOn && hasLines)}
         <div class="fp-mini">
           <strong>{t.title}</strong>
           <span>{t.artist}</span>
@@ -158,23 +196,21 @@
       {#if t.live}<span class="live-pill mono"><i></i>EN VIVO · {fmt(pos)}</span>{:else}<input type="range" class="range big" min="0" max={player.duration || 1} step="0.1" value={pos} style={`--p:${pct}%`} oninput={(e) => (drag = Number(e.currentTarget.value))} onchange={(e) => { const v = Number(e.currentTarget.value); player.position = v; player.at = performance.now(); drag = null; api.seek(v) }} aria-label="Posición" />
       <div class="fp-times mono"><span>{fmt(pos)}</span><span>{fmt(player.duration)}</span></div>{/if}
       <div class="fp-controls">
-        <button class="icon-btn" class:active={player.shuffle} onclick={() => { player.shuffle = !player.shuffle; api.shuffle(player.shuffle) }} aria-label="Aleatorio"><Icon name="shuffle" size={22} /></button>
-        <button class="icon-btn" onclick={() => api.prev()} aria-label="Anterior"><Icon name="prev" size={30} /></button>
+        <button class="icon-btn" class:active={player.shuffle} onclick={() => { player.shuffle = !player.shuffle; api.shuffle(player.shuffle) }} aria-label="Aleatorio"><Icon name="shuffle" size={24} /></button>
+        <button class="icon-btn" onclick={() => api.prev()} aria-label="Anterior"><Icon name="prev" size={34} /></button>
         <button class="play-btn xl" onclick={() => api.toggle()} aria-label={player.playing ? 'Pausar' : 'Reproducir'}>
-          {#if player.loading}<span class="spin dark"></span>{:else}<Icon name={player.playing ? 'pause' : 'play'} size={28} />{/if}
+          {#if player.loading}<span class="spin dark"></span>{:else}<Icon name={player.playing ? 'pause' : 'play'} size={32} />{/if}
         </button>
-        <button class="icon-btn" onclick={() => api.next()} aria-label="Siguiente"><Icon name="next" size={30} /></button>
-        <button class="icon-btn rep" class:active={player.repeat !== 'off'} onclick={() => { player.repeat = { off: 'all', all: 'one', one: 'off' }[player.repeat]; api.repeat(player.repeat) }} aria-label="Repetir"><Icon name="repeat" size={22} />{#if player.repeat === 'one'}<b>1</b>{/if}</button>
+        <button class="icon-btn" onclick={() => api.next()} aria-label="Siguiente"><Icon name="next" size={34} /></button>
+        <button class="icon-btn rep" class:active={player.repeat !== 'off'} onclick={() => { player.repeat = { off: 'all', all: 'one', one: 'off' }[player.repeat]; api.repeat(player.repeat) }} aria-label="Repetir"><Icon name="repeat" size={24} />{#if player.repeat === 'one'}<b>1</b>{/if}</button>
       </div>
-      <Volume big />
-      {#if player.device}<button class="fp-device" onclick={outputMenu}><Icon name="output" size={15} /> Sonando en {player.device}</button>{/if}
-      <div class="fp-foot">
-        <button class="icon-btn" class:active={!!ui.sleep} onclick={(e) => openMenu(e, sleepItems())} aria-label="Temporizador para dormir" title={ui.sleep ? `Se pausa ${ui.sleep.label === 'al terminar la canción' ? 'al terminar la canción' : 'en ' + ui.sleep.label}` : 'Temporizador para dormir'}><Icon name="moon" size={22} /></button>
-        <button class="icon-btn" onclick={() => { ui.fullPlayer = false; ui.car = true }} aria-label="Modo coche" title="Modo coche"><Icon name="car" size={22} /></button>
-        <button class="icon-btn" onclick={outputMenu} aria-label="Salida de audio" title="Salida de audio (audífonos, bocinas, tele)"><Icon name="output" size={22} /></button>
-        <button class="icon-btn" class:active={mode === 'visual'} onclick={() => setMode('visual')} aria-label="Animaciones" title="Animaciones"><Icon name="spark" size={22} /></button>
-        {#if !t.live}<button class="icon-btn" class:active={mode === 'lyrics'} onclick={() => setMode('lyrics')} aria-label="Letra" title="Letra"><Icon name="lyrics" size={22} /></button>{/if}
-        <button class="icon-btn" onclick={() => { ui.fullPlayer = false; ui.queueOpen = true }} aria-label="Cola"><Icon name="queue" size={22} /></button>
+      {#if player.device}<button class="fp-device" onclick={outputMenu}><Icon name="output" size={15} /> {player.device}</button>{/if}
+      <div class="fp-foot fx-foot">
+        {#if immersive}<button class="icon-btn like" class:on={ui.liked[t.id]} onclick={() => like(t)} aria-label="Me gusta"><Icon name={ui.liked[t.id] ? 'heartFill' : 'heart'} size={24} /></button>{/if}
+        {#if !t.live}<button class="icon-btn" class:active={lyrOn} onclick={toggleLyrics} aria-label="Letra" title="Letra"><Icon name="lyrics" size={24} /></button>{/if}
+        <button class="icon-btn" onclick={outputMenu} aria-label="Salida de audio" title="Salida de audio"><Icon name="output" size={24} /></button>
+        <button class="icon-btn" onclick={() => { ui.fullPlayer = false; ui.queueOpen = true }} aria-label="Cola" title="Cola"><Icon name="queue" size={24} /></button>
+        <span class="fx-vol"><Volume big /></span>
       </div>
     </div>
   </section>

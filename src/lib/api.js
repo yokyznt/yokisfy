@@ -47,7 +47,7 @@ export const api = {
   handoffPoll: () => invoke('handoff_poll'),
   speech: () => invoke('speech'),
   getBoost: () => call('get_boost'),
-  enqueue: (tracks) => call('enqueue', { tracks: plain(tracks) }),
+  enqueue: (tracks, radio = false) => call('enqueue', { tracks: plain(tracks), radio }),
   playNext: (track) => call('play_next', { track: plain(track) }),
   jump: (index) => call('jump', { index }),
   queueRemove: (index) => call('queue_remove', { index }),
@@ -130,12 +130,12 @@ export async function boot() {
     if (ui.settings.data_saver === 'on') toast('Estás con datos: solo suena lo que ya descargaste')
     else if (!localStorage.getItem('yk-saver-tip')) {
       localStorage.setItem('yk-saver-tip', '1')
-      toast('Estás con datos. Activa «Modo sin datos» en Ajustes para no gastar tus megas')
+      toast('Con datos móviles · «Modo sin datos» en Ajustes')
     }
   })
-  await listen('handoff-out', () => toast('La música pasó a tu celular'))
-  await listen('handoff-in', () => toast('La música llegó desde tu celular'))
-  await listen('party-skip', () => toast('Tus amigos votaron y se saltó la canción'))
+  await listen('handoff-out', () => toast('Sonando en el celular'))
+  await listen('handoff-in', () => toast('Sonando en la PC'))
+  await listen('party-skip', () => toast('Canción saltada por votación'))
   await listen('party-add', (e) => {
     toast(`${e.payload.from} agregó «${e.payload.title}» a la fiesta`)
   })

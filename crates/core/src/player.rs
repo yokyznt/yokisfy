@@ -74,6 +74,7 @@ enum Cmd {
     Jump(usize),
     Remove(usize),
     Reorder(Vec<String>),
+    Drop(Vec<String>),
     Shuffle(bool),
     Repeat(String),
     Update(Track),
@@ -494,6 +495,28 @@ impl Player {
                                         queue_dirty = true;
                                     }
                                 }
+                                Cmd::Drop(ids) => {
+                                    let from = (e.pos + 1).min(e.order.len());
+                                    let mut kill: Vec<usize> = e.order[from..].iter().copied().filter(|o| e.queue.get(*o).map(|t| ids.contains(&t.id)).unwrap_or(false)).collect();
+                                    kill.sort_unstable_by(|a, b| b.cmp(a));
+                                    for i in kill {
+                                        if i < e.queue.len() && Some(i) != e.current() {
+                                            let cur = e.current();
+                                            e.queue.remove(i);
+                                            e.order.retain(|o| *o != i);
+                                            for o in e.order.iter_mut() {
+                                                if *o > i {
+                                                    *o -= 1;
+                                                }
+                                            }
+                                            if let Some(c) = cur {
+                                                let c = if c > i { c - 1 } else { c };
+                                                e.pos = e.order.iter().position(|o| *o == c).unwrap_or(0);
+                                            }
+                                            queue_dirty = true;
+                                        }
+                                    }
+                                }
                                 Cmd::Reorder(ids) => {
                                     let rank_t = |t: &Track| ids.iter().position(|x| *x == t.id).unwrap_or(usize::MAX);
                                     if !e.shuffle {
@@ -672,6 +695,9 @@ impl Player {
 
     pub fn reorder(&self, ids: Vec<String>) {
         self.send(Cmd::Reorder(ids))
+    }
+    pub fn drop_ids(&self, ids: Vec<String>) {
+        self.send(Cmd::Drop(ids))
     }
     pub fn play(&self, tracks: Vec<Track>, start: usize) {
         self.send(Cmd::Play(tracks, start))

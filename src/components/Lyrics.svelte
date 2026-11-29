@@ -2,7 +2,7 @@
   import { api } from '../lib/api.js'
   import { player } from '../lib/state.svelte.js'
 
-  let { lyr, time = 0, compact = false } = $props()
+  let { lyr, time = 0, compact = false, style = 'glow' } = $props()
   let box = $state()
   let rail = $state()
   let offset = $state(0)
@@ -36,10 +36,11 @@
 
   $effect(() => {
     const i = cur < 0 ? 0 : cur
+    style
     if (!rail || !box) return
     const el = rail.querySelector(`[data-l="${i}"]`)
     if (!el) return
-    offset = box.clientHeight * 0.5 - el.offsetTop - el.offsetHeight / 2
+    offset = box.clientHeight * 0.42 - el.offsetTop - el.offsetHeight / 2
   })
 
   function jump(t) {
@@ -49,7 +50,7 @@
   }
 </script>
 
-<div class="ly" class:compact bind:this={box}>
+<div class="ly" class:compact class:ly-auto={lyr?.auto} data-ls={style} bind:this={box}>
   <div class="ly-rail" bind:this={rail} style={`transform:translate3d(0,${offset}px,0)`}>
     {#each lines as line, i (i)}
       <button class="ly-line" class:on={i === cur && !gap} class:past={i < cur || (i === cur && gap)} class:near={Math.abs(i - cur) === 1} data-l={i} style={`--d:${Math.min(4, Math.abs(i - (cur < 0 ? 0 : cur)))}`} onclick={() => jump(line.start)}>
@@ -58,7 +59,7 @@
         {:else}
           {#each line.words as w, wi}
             {@const p = i === cur ? fill(line, wi) : i < cur ? 100 : 0}
-            <span class="ly-w" class:lit={p >= 100} class:ly-cur={p > 0 && p < 100} style={`--p:${p}%;--e:${emph(line, wi)}`}>{w[1]}</span>
+            <span class="ly-w" class:lit={p >= 100} class:ly-cur={p > 0 && p < 100} style={`--p:${p}%;--e:${emph(line, wi)};--i:${wi}`}>{w[1]}</span>
           {/each}
         {/if}
       </button>

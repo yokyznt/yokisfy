@@ -11,16 +11,19 @@
   const cars = () => JSON.parse(localStorage.getItem('yk-cars') || '[]')
   const nope = () => JSON.parse(localStorage.getItem('yk-not-cars') || '[]')
 
+  const notCar = /bud|\bear|airpod|headphone|headset|aud[ií]fon|auricular|\bwh-|\bwf-|beats|jbl|soundcore|speaker|bocina|tws|\bpods?\b|bose|sennheiser|skullcandy|xiaomi|redmi|realme|nothing|cmf|watch|tv\b|soundbar/i
+
   listen('bt', (e) => {
     const { name, on } = e.payload || {}
-    if (!name) return
+    if (!name || !ui.settings.mobile) return
     if (on) {
-      if (cars().includes(name)) {
+      if (nope().includes(name)) return
+      if (cars().includes(name) || !notCar.test(name)) {
         ui.car = true
         ui.carAuto = name
-      } else if (!nope().includes(name)) ui.carAsk = name
+        ui.carAt = Date.now()
+      }
     } else {
-      if (ui.carAsk === name) ui.carAsk = null
       if (ui.carAuto === name) {
         ui.car = false
         ui.carAuto = null
@@ -29,17 +32,6 @@
   })
 
   listen('voice', (e) => runVoice(e.payload?.text))
-
-  function answer(yes) {
-    const n = ui.carAsk
-    ui.carAsk = null
-    if (!n) return
-    if (yes) {
-      localStorage.setItem('yk-cars', JSON.stringify([...new Set([...cars(), n])]))
-      ui.car = true
-      ui.carAuto = n
-    } else localStorage.setItem('yk-not-cars', JSON.stringify([...new Set([...nope(), n])]))
-  }
 
   async function mic() {
     hearing = true
@@ -103,22 +95,13 @@
   }
 </script>
 
-{#if ui.carAsk && !ui.car}
-  <div class="car-ask" role="dialog" aria-label="Modo coche">
-    <Icon name="car" size={26} />
-    <p>Te conectaste a <b>{ui.carAsk}</b>. ¿Es el Bluetooth de tu carro?</p>
-    <div>
-      <button class="btn primary" onclick={() => answer(true)}>Sí, abrir modo coche</button>
-      <button class="btn ghost" onclick={() => answer(false)}>No</button>
-    </div>
-  </div>
-{/if}
+
 
 {#if ui.car}
   <section class="car" aria-label="Modo coche">
     <header class="car-top">
       <span class="car-clock mono">{clock}</span>
-      <button class="car-exit" onclick={() => { ui.car = false; ui.carAuto = null }}><Icon name="close" size={22} /> Salir</button>
+      <button class="car-exit" onclick={() => { if (ui.carAuto && !cars().includes(ui.carAuto) && Date.now() - (ui.carAt || 0) < 20000) localStorage.setItem('yk-not-cars', JSON.stringify([...new Set([...nope(), ui.carAuto])])); ui.car = false; ui.carAuto = null }}><Icon name="close" size={22} /> Salir</button>
     </header>
 
     {#if t}

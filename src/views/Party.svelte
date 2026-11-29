@@ -144,7 +144,7 @@
         const r = await api.partyCall(pick.url, 'party_search', { q: q.trim() })
         results = r.tracks || []
       } catch {
-        toast('No pude buscar en esa fiesta')
+        toast('Error al buscar en la fiesta')
       }
       busy = false
     }, 350)
@@ -169,7 +169,7 @@
   <div class="sec-head">
     <h1 class="h1">Fiesta</h1>
   </div>
-  <p class="sub">Tus amigos, estén donde estén, escuchan lo mismo que tú al mismo tiempo y le meten canciones a la cola, desde Yokisfy o desde el navegador.</p>
+  <p class="sub">Misma música al mismo tiempo, cola compartida desde Yokisfy o el navegador.</p>
 
   {#if !ui.settings.mobile}
     <section class="pt-host">
@@ -181,7 +181,7 @@
         <div class="pt-share">
           {#if info.party && qr}<div class="pt-qr" aria-label="Código QR de la fiesta">{@html qr}</div>{/if}
           <div>
-            <h2 class="h2">Invita a tus amigos</h2>
+            <h2 class="h2">Invitar</h2>
             {#if info.public}
               <p>Que escaneen el código o mándales el enlace. Funciona desde cualquier lugar, con datos o en otro Wi‑Fi, y no necesitan instalar nada: escuchan contigo y agregan canciones.</p>
             {:else}
@@ -210,7 +210,7 @@
       <button class="btn primary" disabled={joining || code.replace(/[^a-z0-9]/gi, '').length < 6}>{joining ? 'Buscando…' : 'Unirme'}</button>
     </form>
     {#if hosts === null}
-      <p class="empty"><span class="spin"></span> Buscando la última fiesta a la que entraste…</p>
+      <p class="empty"><span class="spin"></span> Buscando última fiesta…</p>
     {:else if !hosts.length}
       <p class="empty">Escribe el código que te pasaron. Funciona desde cualquier lugar, con datos o en otro Wi‑Fi.</p>
     {:else}
@@ -229,7 +229,7 @@
       </div>
       <div class="pt-form">
         <input class="field" bind:value={who} placeholder="Tu nombre" maxlength="24" />
-        <div class="search-bar small"><Icon name="search" size={18} /><input bind:value={q} oninput={search} placeholder={`Busca para la fiesta de ${pick.name}`} aria-label="Buscar canción" /></div>
+        <div class="search-bar small"><Icon name="search" size={18} /><input bind:value={q} oninput={search} placeholder={`Buscar · ${pick.name}`} aria-label="Buscar canción" /></div>
       </div>
       {#if busy}<p class="empty"><span class="spin"></span></p>{/if}
       <ul class="pt-res">

@@ -20,6 +20,8 @@ pub struct Lyrics {
     pub lines: Vec<Line>,
     pub plain: Option<String>,
     pub instrumental: bool,
+    #[serde(default)]
+    pub auto: bool,
 }
 
 fn unquote(v: &str) -> String {
@@ -95,9 +97,96 @@ fn estimate(synced: &[(f64, String)], total: f64) -> Vec<Line> {
     out
 }
 
-fn clean_title(t: &str) -> String {
-    let cut = t.find(" (feat").or_else(|| t.find(" (con ")).or_else(|| t.find(" [")).or_else(|| t.find(" (from")).or_else(|| t.find(" (From")).unwrap_or(t.len());
-    t[..cut].trim().to_string()
+fn norm(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'ä' => 'a',
+            'é' | 'è' | 'ë' => 'e',
+            'í' | 'ì' | 'ï' => 'i',
+            'ó' | 'ò' | 'ö' => 'o',
+            'ú' | 'ù' | 'ü' => 'u',
+            'ñ' => 'n',
+            c if c.is_alphanumeric() => c,
+            _ => ' ',
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn artists(a: &str) -> Vec<String> {
+    let mut l = a.to_string();
+    for sep in [" & ", " feat. ", " feat ", " ft. ", " ft ", " x ", " con ", " y ", ";", "/"] {
+        l = l.replace(sep, ",");
+    }
+    let mut out: Vec<String> = l
+        .split(',')
+        .map(|s| s.trim().trim_end_matches(" - Topic").trim_end_matches("VEVO").trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    out.dedup();
+    out
+}
+
+fn clean_title(t: &str, artist: &str) -> String {
+    let mut out = String::new();
+    let mut depth = 0;
+    let mut buf = String::new();
+    let junk = ["video", "oficial", "official", "audio", "lyric", "letra", "en vivo", "live", "visualizer", "remaster", "feat", "ft.", "con ", "from", "prod", "explicit", "clip", "4k", "hd"];
+    for c in t.chars() {
+        match c {
+            '(' | '[' => {
+                depth += 1;
+                buf.clear();
+            }
+            ')' | ']' if depth > 0 => {
+                depth -= 1;
+                let b = buf.to_lowercase();
+                if !junk.iter().any(|j| b.contains(j)) {
+                    out.push_str(&format!("({buf})"));
+                }
+                buf.clear();
+            }
+            _ if depth > 0 => buf.push(c),
+            _ => out.push(c),
+        }
+    }
+    let mut title = out.replace('"', "").replace('“', "").replace('”', "");
+    if let Some((a, b)) = title.split_once(" - ") {
+        let na = norm(a);
+        if artists(artist).iter().any(|x| na.contains(&norm(x))) || na.split(' ').count() <= 6 && !b.trim().is_empty() && norm(b).len() > 1 {
+            title = b.to_string();
+        }
+    }
+    for cut in [" feat", " ft.", " ft ", " Feat", " Ft.", " | "] {
+        if let Some(i) = title.find(cut) {
+            title.truncate(i);
+        }
+    }
+    title.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn spread(plain: &str, total: f64) -> Vec<(f64, String)> {
+    let lines: Vec<&str> = plain.lines().map(str::trim).filter(|l| !l.is_empty() && !(l.starts_with('[') && l.ends_with(']'))).collect();
+    if lines.is_empty() || total <= 20.0 {
+        return vec![];
+    }
+    let start = (total * 0.07).clamp(6.0, 22.0);
+    let end = total - (total * 0.06).clamp(4.0, 15.0);
+    let w: Vec<f64> = lines.iter().map(|l| l.chars().count() as f64 + 10.0).collect();
+    let sum: f64 = w.iter().sum();
+    let mut acc = 0.0;
+    lines
+        .iter()
+        .zip(w)
+        .map(|(l, wi)| {
+            let t = start + (end - start) * acc / sum;
+            acc += wi;
+            (t, l.to_string())
+        })
+        .collect()
 }
 
 fn parse(v: &Value) -> Lyrics {
@@ -120,6 +209,13 @@ fn parse(v: &Value) -> Lyrics {
     }
     synced.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     let total = v["duration"].as_f64().unwrap_or(0.0);
+    let mut auto = false;
+    if synced.is_empty() && !v["instrumental"].as_bool().unwrap_or(false) {
+        if let Some(p) = v["plainLyrics"].as_str() {
+            synced = spread(p, total);
+            auto = !synced.is_empty();
+        }
+    }
     let mut lines = v["lyricsfile"].as_str().map(parse_file).unwrap_or_default();
     if lines.is_empty() || lines.iter().all(|l| l.words.is_empty()) {
         lines = estimate(&synced, total);
@@ -138,6 +234,7 @@ fn parse(v: &Value) -> Lyrics {
         lines,
         plain: v["plainLyrics"].as_str().filter(|s| !s.trim().is_empty()).map(String::from),
         instrumental: v["instrumental"].as_bool().unwrap_or(false),
+        auto,
     }
 }
 
@@ -148,7 +245,15 @@ fn cache_path(dir: &std::path::Path, t: &Track) -> std::path::PathBuf {
 }
 
 pub fn cached(dir: &std::path::Path, t: &Track) -> Option<Lyrics> {
-    serde_json::from_slice(&std::fs::read(cache_path(dir, t)).ok()?).ok()
+    let mut l: Lyrics = serde_json::from_slice(&std::fs::read(cache_path(dir, t)).ok()?).ok()?;
+    if l.lines.is_empty() && !l.instrumental {
+        if let Some(p) = &l.plain {
+            l.synced = spread(p, t.duration);
+            l.lines = estimate(&l.synced, t.duration);
+            l.auto = !l.lines.is_empty();
+        }
+    }
+    Some(l)
 }
 
 pub fn store(dir: &std::path::Path, t: &Track, l: &Lyrics) {
@@ -172,34 +277,80 @@ pub async fn find_cached(client: &Client, dir: &std::path::Path, t: &Track) -> R
     Ok(r)
 }
 
-pub async fn find(client: &Client, t: &Track) -> Result<Option<Lyrics>> {
-    let title = clean_title(&t.title);
-    let artist = t.artist.split(", ").next().unwrap_or(&t.artist).to_string();
-    let mut q: Vec<(&str, String)> = vec![("artist_name", artist.clone()), ("track_name", title.clone())];
-    if t.duration > 0.0 {
-        q.push(("duration", format!("{}", t.duration.round() as i64)));
+const UA: &str = "Yokisfy/0.9 (https://github.com/yokyznt/yokisfy)";
+
+fn good(l: &Lyrics) -> bool {
+    !l.synced.is_empty() || l.plain.is_some() || l.instrumental
+}
+
+fn pick(list: &[Value], title: &str, names: &[String], dur: f64, need_artist: bool) -> Option<Lyrics> {
+    let nt = norm(title);
+    let na: Vec<String> = names.iter().map(|n| norm(n)).filter(|n| !n.is_empty()).collect();
+    list.iter()
+        .filter_map(|v| {
+            let vt = norm(v["trackName"].as_str().unwrap_or(""));
+            let va = norm(v["artistName"].as_str().unwrap_or(""));
+            let t_ok = !nt.is_empty() && (vt == nt || vt.starts_with(&nt) || nt.starts_with(&vt) && vt.len() > 2);
+            if !t_ok {
+                return None;
+            }
+            let a_ok = na.iter().any(|a| va.contains(a) || a.contains(&va) && va.len() > 2);
+            if need_artist && !a_ok {
+                return None;
+            }
+            let d = v["duration"].as_f64().unwrap_or(0.0);
+            let dd = if dur > 0.0 && d > 0.0 { (d - dur).abs() } else { 5.0 };
+            if dur > 0.0 && dd > 15.0 {
+                return None;
+            }
+            let score = (if v["syncedLyrics"].as_str().map(|s| !s.is_empty()).unwrap_or(false) { 40.0 } else { 0.0 }) + (if a_ok { 30.0 } else { 0.0 }) + (if vt == nt { 10.0 } else { 0.0 }) - dd;
+            Some((score, v))
+        })
+        .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|(_, v)| parse(v))
+        .filter(good)
+}
+
+async fn search(client: &Client, q: &[(&str, &str)]) -> Vec<Value> {
+    match client.get("https://lrclib.net/api/search").query(q).header("User-Agent", UA).timeout(std::time::Duration::from_secs(8)).send().await {
+        Ok(r) if r.status().is_success() => r.json().await.unwrap_or_default(),
+        _ => vec![],
     }
-    let r = client.get("https://lrclib.net/api/get").query(&q).header("User-Agent", "Yokisfy/0.3 (https://github.com/yokyznt/yokisfy)").send().await?;
-    if r.status().is_success() {
-        let v: Value = r.json().await?;
-        let l = parse(&v);
-        if !l.synced.is_empty() || l.plain.is_some() || l.instrumental {
+}
+
+pub async fn find(client: &Client, t: &Track) -> Result<Option<Lyrics>> {
+    let names = artists(&t.artist);
+    let title = clean_title(&t.title, &t.artist);
+    if title.is_empty() {
+        return Ok(None);
+    }
+    for artist in names.iter().take(2) {
+        let mut q: Vec<(&str, String)> = vec![("artist_name", artist.clone()), ("track_name", title.clone())];
+        if t.duration > 0.0 {
+            q.push(("duration", format!("{}", t.duration.round() as i64)));
+        }
+        if let Ok(r) = client.get("https://lrclib.net/api/get").query(&q).header("User-Agent", UA).timeout(std::time::Duration::from_secs(8)).send().await {
+            if r.status().is_success() {
+                if let Ok(v) = r.json::<Value>().await {
+                    let l = parse(&v);
+                    if good(&l) {
+                        return Ok(Some(l));
+                    }
+                }
+            }
+        }
+    }
+    if let Some(a) = names.first() {
+        let list = search(client, &[("track_name", title.as_str()), ("artist_name", a.as_str())]).await;
+        if let Some(l) = pick(&list, &title, &names, t.duration, false) {
+            return Ok(Some(l));
+        }
+        let q = format!("{a} {title}");
+        let list = search(client, &[("q", q.as_str())]).await;
+        if let Some(l) = pick(&list, &title, &names, t.duration, true) {
             return Ok(Some(l));
         }
     }
-    let r = client
-        .get("https://lrclib.net/api/search")
-        .query(&[("track_name", title.as_str()), ("artist_name", artist.as_str())])
-        .header("User-Agent", "Yokisfy/0.3 (https://github.com/yokyznt/yokisfy)")
-        .send()
-        .await?;
-    if !r.status().is_success() {
-        return Ok(None);
-    }
-    let list: Vec<Value> = r.json().await.unwrap_or_default();
-    let best = list
-        .iter()
-        .filter(|v| t.duration <= 0.0 || v["duration"].as_f64().map(|d| (d - t.duration).abs() <= 6.0).unwrap_or(false))
-        .max_by_key(|v| v["syncedLyrics"].as_str().map(|_| 1).unwrap_or(0));
-    Ok(best.map(parse).filter(|l| !l.synced.is_empty() || l.plain.is_some()))
+    let list = search(client, &[("track_name", title.as_str())]).await;
+    Ok(pick(&list, &title, &names, t.duration, true))
 }

@@ -45,7 +45,7 @@
 
 <div class="page stats">
   <div class="sec-head">
-    <h1 class="h1">Tus estadísticas</h1>
+    <h1 class="h1">Estadísticas</h1>
     <button class="btn primary" onclick={() => (wrapped = true)}><Icon name="stats" size={16} /> Tu {new Date().getFullYear()} en Yokisfy</button>
   </div>
   <div class="seg">

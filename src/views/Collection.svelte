@@ -14,7 +14,7 @@
   async function load() {
     if (kind === 'liked') {
       tracks = await api.liked()
-      name = 'Tus me gusta'
+      name = 'Me gusta'
     } else if (kind === 'recent') {
       tracks = await api.recent()
       name = 'Escuchado recientemente'
@@ -94,7 +94,7 @@
     {/if}
   </div>
   {#if loaded && !tracks.length}
-    <p class="empty">{kind === 'liked' ? 'Toca el corazón de una canción para guardarla aquí.' : kind === 'playlist' ? 'Busca canciones y usa “Añadir a playlist”.' : 'Aún no escuchas nada.'}</p>
+    <p class="empty">{kind === 'liked' ? 'Sin favoritas' : kind === 'playlist' ? 'Playlist vacía' : 'Sin historial'}</p>
   {:else}
     <TrackList {tracks} extraMenu={extra} />
   {/if}

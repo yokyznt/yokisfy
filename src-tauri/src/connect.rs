@@ -114,7 +114,10 @@ pub fn exec(app: &AppHandle, c: &str, arg: &Value) -> bool {
         "toggle" => core.player.toggle(),
         "play" => core.player.set_playing(true),
         "pause" => core.player.set_playing(false),
-        "next" => core.player.next(),
+        "next" => {
+            crate::taste::user_next(app);
+            core.player.next()
+        }
         "prev" => core.player.prev(),
         "seek" => core.player.seek(v),
         "volume" => {
@@ -125,8 +128,19 @@ pub fn exec(app: &AppHandle, c: &str, arg: &Value) -> bool {
         "remove" => core.player.remove(v as usize),
         "shuffle" => core.player.shuffle(arg.get("on").and_then(|v| v.as_bool()).unwrap_or(false)),
         "repeat" => core.player.repeat(arg.get("mode").and_then(|v| v.as_str()).unwrap_or("off").to_string()),
-        "tracks" => core.play(tracks(), arg.get("start").and_then(|v| v.as_u64()).unwrap_or(0) as usize),
-        "enqueue" => core.player.enqueue(core.lib.resolve(tracks())),
+        "tracks" => {
+            crate::taste::set_radio(false);
+            core.play(tracks(), arg.get("start").and_then(|v| v.as_u64()).unwrap_or(0) as usize)
+        }
+        "enqueue" => {
+            let t = if arg.get("radio").and_then(|v| v.as_bool()) == Some(true) {
+                crate::taste::set_radio(true);
+                crate::taste::filter(&core, tracks())
+            } else {
+                tracks()
+            };
+            core.player.enqueue(core.lib.resolve(t))
+        }
         "play_next" => {
             if let Some(t) = core.lib.resolve(tracks()).pop() {
                 core.player.play_next(t)
