@@ -71,7 +71,7 @@
   {#if quick && (loading || !results || ui.searchCache.q !== q.trim())}
     <section class="sec">
       <h2 class="h2">Resultados rápidos</h2>
-      <TrackList tracks={quick.tracks} />
+      <TrackList tracks={quick.tracks} radio />
       {#if quick.artists.length}<ArtistGrid artists={quick.artists} limit={4} />{/if}
     </section>
   {:else if !results}
@@ -90,7 +90,7 @@
           <h2 class="h2">Canciones</h2>
           {#if tracks.length > 6}<button class="link" onclick={() => (showAll = !showAll)}>{showAll ? 'Ver menos' : `Ver las ${tracks.length}`}</button>{/if}
         </div>
-        <TrackList {tracks} limit={showAll ? 0 : 6} />
+        <TrackList {tracks} limit={showAll ? 0 : 6} radio />
       </section>
     {/if}
     {#if artists.length}

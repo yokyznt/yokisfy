@@ -106,18 +106,11 @@
   }
 
   $effect(() => {
-    if (!ready || !ui.settings.mobile || !(ui.settings.pc_server || ui.settings.pc_code)) return
-    let wait = 0
-    const id = setInterval(async () => {
-      if (document.visibilityState !== 'visible') return
-      if (wait > 0) return wait--
-      try {
-        if (await api.handoffPoll()) toast('Tu PC te pasó la música')
-      } catch {
-        wait = 12
-      }
-    }, 5000)
-    return () => clearInterval(id)
+    if (!ready || !ui.settings.mobile) return
+    const f = () => api.foreground(document.visibilityState === 'visible').catch(() => {})
+    f()
+    document.addEventListener('visibilitychange', f)
+    return () => document.removeEventListener('visibilitychange', f)
   })
 </script>
 

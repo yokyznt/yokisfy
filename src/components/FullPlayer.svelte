@@ -1,4 +1,5 @@
 <script>
+  import ArtistLinks from './ArtistLinks.svelte'
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
   import Lyrics from './Lyrics.svelte'
@@ -143,7 +144,7 @@
         <div class="fp-meta">
           <div>
             <h2>{#if t.albumId}<button onclick={() => go('album', t.albumId)}>{t.title}</button>{:else}{t.title}{/if}</h2>
-            <p><button class="link-artist" onclick={() => !t.live && go('artist', t.artist)}>{t.artist}</button></p>
+            <p><ArtistLinks name={t.artist} live={t.live} /></p>
             {#if t.album && t.albumId}<button class="fp-album link-artist" onclick={() => go('album', t.albumId)}>{t.album}</button>{/if}
           </div>
           <button class="icon-btn like" class:on={ui.liked[t.id]} onclick={() => like(t)} aria-label="Me gusta"><Icon name={ui.liked[t.id] ? 'heartFill' : 'heart'} size={24} /></button>
@@ -166,6 +167,7 @@
         <button class="icon-btn rep" class:active={player.repeat !== 'off'} onclick={() => { player.repeat = { off: 'all', all: 'one', one: 'off' }[player.repeat]; api.repeat(player.repeat) }} aria-label="Repetir"><Icon name="repeat" size={22} />{#if player.repeat === 'one'}<b>1</b>{/if}</button>
       </div>
       <Volume big />
+      {#if player.device}<button class="fp-device" onclick={outputMenu}><Icon name="output" size={15} /> Sonando en {player.device}</button>{/if}
       <div class="fp-foot">
         <button class="icon-btn" class:active={!!ui.sleep} onclick={(e) => openMenu(e, sleepItems())} aria-label="Temporizador para dormir" title={ui.sleep ? `Se pausa ${ui.sleep.label === 'al terminar la canción' ? 'al terminar la canción' : 'en ' + ui.sleep.label}` : 'Temporizador para dormir'}><Icon name="moon" size={22} /></button>
         <button class="icon-btn" onclick={() => { ui.fullPlayer = false; ui.car = true }} aria-label="Modo coche" title="Modo coche"><Icon name="car" size={22} /></button>

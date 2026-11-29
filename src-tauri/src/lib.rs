@@ -1,3 +1,4 @@
+mod connect;
 #[cfg(windows)]
 mod route;
 #[cfg(desktop)]
@@ -35,6 +36,11 @@ async fn stations(core: C<'_>, q: String) -> R<Vec<Track>> {
 }
 
 #[tauri::command]
+async fn radio_tracks(core: C<'_>, track: Track) -> R<Vec<Track>> {
+    Ok(core.radio_for(&track, &[]).await)
+}
+
+#[tauri::command]
 async fn start_radio(core: C<'_>, track: Track) -> R<usize> {
     let more = core.radio_for(&track, &[]).await;
     let mut q = vec![track];
@@ -45,37 +51,58 @@ async fn start_radio(core: C<'_>, track: Track) -> R<usize> {
 }
 
 #[tauri::command]
-fn play(core: C<'_>, tracks: Vec<Track>, start: usize) {
+fn play(app: AppHandle, core: C<'_>, tracks: Vec<Track>, start: usize) {
+    if connect::route(&app, "tracks", json!({ "tracks": &tracks, "start": start })) {
+        return;
+    }
     core.play(tracks, start)
 }
 
 #[tauri::command]
-fn toggle(core: C<'_>) {
+fn toggle(app: AppHandle, core: C<'_>) {
+    if connect::route(&app, "toggle", json!({})) {
+        return;
+    }
     core.player.toggle()
 }
 
 #[tauri::command]
-fn set_playing(core: C<'_>, playing: bool) {
+fn set_playing(app: AppHandle, core: C<'_>, playing: bool) {
+    if connect::route(&app, if playing { "play" } else { "pause" }, json!({})) {
+        return;
+    }
     core.player.set_playing(playing)
 }
 
 #[tauri::command]
-fn next(core: C<'_>) {
+fn next(app: AppHandle, core: C<'_>) {
+    if connect::route(&app, "next", json!({})) {
+        return;
+    }
     core.player.next()
 }
 
 #[tauri::command]
-fn prev(core: C<'_>) {
+fn prev(app: AppHandle, core: C<'_>) {
+    if connect::route(&app, "prev", json!({})) {
+        return;
+    }
     core.player.prev()
 }
 
 #[tauri::command]
-fn seek(core: C<'_>, secs: f64) {
+fn seek(app: AppHandle, core: C<'_>, secs: f64) {
+    if connect::route(&app, "seek", json!({ "v": secs })) {
+        return;
+    }
     core.player.seek(secs)
 }
 
 #[tauri::command]
-fn volume(core: C<'_>, v: f32) -> R<()> {
+fn volume(app: AppHandle, core: C<'_>, v: f32) -> R<()> {
+    if connect::route(&app, "volume", json!({ "v": v })) {
+        return Ok(());
+    }
     core.player.volume(v);
     core.lib.set_setting("volume", &v.to_string())
 }
@@ -95,34 +122,52 @@ fn get_boost(core: C<'_>) -> f32 {
 }
 
 #[tauri::command]
-fn enqueue(core: C<'_>, tracks: Vec<Track>) {
+fn enqueue(app: AppHandle, core: C<'_>, tracks: Vec<Track>) {
+    if connect::route(&app, "enqueue", json!({ "tracks": &tracks })) {
+        return;
+    }
     core.player.enqueue(core.lib.resolve(tracks))
 }
 
 #[tauri::command]
-fn play_next(core: C<'_>, track: Track) {
+fn play_next(app: AppHandle, core: C<'_>, track: Track) {
+    if connect::route(&app, "play_next", json!({ "tracks": [&track] })) {
+        return;
+    }
     if let Some(t) = core.lib.resolve(vec![track]).pop() {
         core.player.play_next(t)
     }
 }
 
 #[tauri::command]
-fn jump(core: C<'_>, index: usize) {
+fn jump(app: AppHandle, core: C<'_>, index: usize) {
+    if connect::route(&app, "jump", json!({ "v": index })) {
+        return;
+    }
     core.player.jump(index)
 }
 
 #[tauri::command]
-fn queue_remove(core: C<'_>, index: usize) {
+fn queue_remove(app: AppHandle, core: C<'_>, index: usize) {
+    if connect::route(&app, "remove", json!({ "v": index })) {
+        return;
+    }
     core.player.remove(index)
 }
 
 #[tauri::command]
-fn shuffle(core: C<'_>, on: bool) {
+fn shuffle(app: AppHandle, core: C<'_>, on: bool) {
+    if connect::route(&app, "shuffle", json!({ "on": on })) {
+        return;
+    }
     core.player.shuffle(on)
 }
 
 #[tauri::command]
-fn repeat(core: C<'_>, mode: String) {
+fn repeat(app: AppHandle, core: C<'_>, mode: String) {
+    if connect::route(&app, "repeat", json!({ "mode": &mode })) {
+        return;
+    }
     core.player.repeat(mode)
 }
 
@@ -364,6 +409,21 @@ struct TvLink {
 static TV: std::sync::Mutex<Option<TvLink>> = std::sync::Mutex::new(None);
 static TV_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static TV_DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[tauri::command]
+async fn connect_devices(app: AppHandle) -> serde_json::Value {
+    connect::devices(&app).await
+}
+
+#[tauri::command]
+async fn connect_switch(app: AppHandle, to: String) -> R<bool> {
+    connect::switch(&app, &to).await.map_err(Error::Msg)
+}
+
+#[tauri::command]
+fn connect_fg(on: bool) {
+    connect::FOREGROUND.store(on, std::sync::atomic::Ordering::SeqCst);
+}
 
 #[tauri::command]
 async fn tv_list(core: C<'_>) -> R<Vec<yokisfy_core::tv::Tv>> {
@@ -673,16 +733,24 @@ fn system_outputs(app: AppHandle) {
 
 #[tauri::command]
 async fn audio_outputs(core: C<'_>) -> R<serde_json::Value> {
+    Ok(outputs_json(&core).await)
+}
+
+async fn outputs_json(core: &Core) -> serde_json::Value {
     let cur = saved_output(&core).map(|o| o.0);
     #[cfg(windows)]
     let list: Vec<serde_json::Value> = tauri::async_runtime::spawn_blocking(route::outputs).await.unwrap_or_default().into_iter().map(|o| json!({ "id": o.id, "name": o.name, "default": o.default })).collect();
     #[cfg(not(windows))]
     let list: Vec<serde_json::Value> = yokisfy_core::player::output_devices().into_iter().map(|n| json!({ "id": n, "name": n, "default": false })).collect();
-    Ok(json!({ "current": cur, "list": list }))
+    json!({ "current": cur, "list": list })
 }
 
 #[tauri::command]
 async fn set_audio_output(core: C<'_>, id: Option<String>, name: Option<String>) -> R<usize> {
+    set_output(&core, id, name).await
+}
+
+async fn set_output(core: &Core, id: Option<String>, name: Option<String>) -> R<usize> {
     match (&id, &name) {
         (Some(i), Some(n)) => core.lib.set_setting("audio_out", &json!({ "id": i, "name": n }).to_string())?,
         _ => core.lib.set_setting("audio_out", "")?,
@@ -1117,24 +1185,17 @@ fn remote(app: AppHandle) -> server::Remote {
             match action.as_str() {
                 "now" => json!({ "player": status, "queue": LAST_QUEUE.lock().ok().and_then(|g| g.clone()) }),
                 "cmd" => {
-                    let v = arg.get("v").and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse().ok()))).unwrap_or(0.0);
-                    match s("c").as_str() {
-                        "toggle" => core.player.toggle(),
-                        "play" => core.player.set_playing(true),
-                        "pause" => core.player.set_playing(false),
-                        "next" => core.player.next(),
-                        "prev" => core.player.prev(),
-                        "seek" => core.player.seek(v),
-                        "volume" => {
-                            core.player.volume(v as f32);
-                            let _ = core.lib.set_setting("volume", &v.to_string());
-                        }
-                        "jump" => core.player.jump(v as usize),
-                        _ => return json!({ "ok": false }),
+                    if !connect::exec(&app, &s("c"), &arg) {
+                        return json!({ "ok": false });
                     }
-                    let _ = app.emit("remote", s("c"));
                     json!({ "ok": true })
                 }
+                "connect" => connect::on_connect(&app, &arg),
+                "claim" => {
+                    connect::on_claim(&app, &s("dev"));
+                    json!({ "ok": true })
+                }
+                "outputs" => outputs_json(&core).await,
                 "state" => {
                     let lists: Vec<serde_json::Value> = core
                         .lib
@@ -1181,6 +1242,7 @@ fn remote(app: AppHandle) -> server::Remote {
                     if let Err(e) = serde_json::from_value::<Vec<Track>>(arg.get("tracks").cloned().unwrap_or_default()) {
                         return json!({ "ok": false, "error": e.to_string(), "keys": arg.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()) });
                     }
+                    connect::on_take(&app);
                     let ok = take_over(core.clone(), arg.clone()).await;
                     if ok {
                         let _ = app.emit("handoff-in", json!({}));
@@ -1189,6 +1251,9 @@ fn remote(app: AppHandle) -> server::Remote {
                 }
                 "give" => {
                     let snap = play_snap();
+                    if !s("dev").is_empty() {
+                        connect::on_claim(&app, &s("dev"));
+                    }
                     if snap.is_some() {
                         core.player.set_playing(false);
                     }
@@ -1359,7 +1424,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_yk_media::init())
         .setup(|app| {
-            let dir = app.path().app_data_dir()?;
+            let dir = std::env::var("YOKISFY_DATA").map(std::path::PathBuf::from).or_else(|_| app.path().app_data_dir())?;
             let _ = DATA_DIR.set(dir.clone());
             let h = app.handle().clone();
             let core = Core::new(
@@ -1379,14 +1444,23 @@ pub fn run() {
                                 *g = Some(std::time::Instant::now());
                             }
                             tv_kick(h.clone());
-                            h.emit("player", s)
+                            if connect::remote_on() {
+                                Ok(())
+                            } else {
+                                h.emit("player", connect::local_view(serde_json::to_value(&s).unwrap_or_default()))
+                            }
                         }
                         Event::Queue(q, i) => {
                             let v = json!({ "tracks": q, "index": i });
                             if let Ok(mut g) = LAST_QUEUE.lock() {
                                 *g = Some(v.clone());
                             }
-                            h.emit("queue", v)
+                            connect::QVER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                            if connect::remote_on() {
+                                Ok(())
+                            } else {
+                                h.emit("queue", v)
+                            }
                         }
                         Event::Started(t) => {
                             #[cfg(windows)]
@@ -1454,11 +1528,13 @@ pub fn run() {
                                 wifi_fill(h2.clone());
                             }
                         }
-                        "play" => c2.player.set_playing(true),
-                        "pause" => c2.player.set_playing(false),
-                        "next" => c2.player.next(),
-                        "prev" => c2.player.prev(),
-                        "seek" => c2.player.seek(v["position"].as_f64().unwrap_or(0.0)),
+                        "play" | "pause" | "next" | "prev" | "seek" => {
+                            let c = v["action"].as_str().unwrap_or_default();
+                            let arg = json!({ "v": v["position"].as_f64().unwrap_or(0.0) });
+                            if !connect::route(&h2, c, arg.clone()) {
+                                connect::exec(&h2, c, &arg);
+                            }
+                        }
                         _ => {}
                     }
                 });
@@ -1478,6 +1554,9 @@ pub fn run() {
                 apply_server(&h3).await;
             });
             tauri::async_runtime::spawn(autosync(app.handle().clone()));
+            connect::start(app.handle().clone());
+            #[cfg(mobile)]
+            connect::start_phone(app.handle().clone());
             #[cfg(desktop)]
             hotkeys(app);
             if let Some(o) = saved_output(&app.state::<Arc<Core>>()) {
@@ -1505,7 +1584,7 @@ pub fn run() {
             search, album, home, stations, start_radio, play, toggle, set_playing, next, prev, seek, volume, enqueue, play_next, jump, queue_remove, shuffle, repeat,
             playlists, playlist, playlist_create, playlist_rename, playlist_delete, playlist_add, playlist_remove, liked, liked_ids, toggle_like,
             recent, downloads, download, format_sizes, delete_download, settings, set_setting, server_info, pc_library,
-            import_spotify, pc_link, party_join, data_info, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, free_versions, download_as, ext_progress, ext_ended, ext_failed
+            import_spotify, pc_link, party_join, data_info, radio_tracks, connect_devices, connect_switch, connect_fg, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, free_versions, download_as, ext_progress, ext_ended, ext_failed
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar Yokisfy");

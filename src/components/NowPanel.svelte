@@ -1,4 +1,5 @@
 <script>
+  import ArtistLinks from './ArtistLinks.svelte'
   import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
@@ -69,7 +70,7 @@
     <div class="now-meta">
       <div class="now-txt">
         <h2>{#if t.albumId}<button onclick={() => go('album', t.albumId)}>{t.title}</button>{:else}{t.title}{/if}</h2>
-        <button class="link-artist" onclick={() => !t.live && go('artist', t.artist)}>{t.artist}</button>
+        <ArtistLinks name={t.artist} live={t.live} />
       </div>
       {#if !t.live}<button class="icon-btn like" class:on={liked} onclick={() => like(t)} aria-label={liked ? 'Quitar de me gusta' : 'Me gusta'}><Icon name={liked ? 'heartFill' : 'heart'} size={20} /></button>{/if}
     </div>

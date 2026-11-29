@@ -3,15 +3,16 @@
   import Cover from './Cover.svelte'
   import { api } from '../lib/api.js'
   import { ui, player, fmt, bestLabel, isLocal, go } from '../lib/state.svelte.js'
-  import { like, trackMenu } from '../lib/actions.js'
+  import { like, trackMenu, playFromSearch } from '../lib/actions.js'
 
-  let { tracks = [], numbered = false, showAlbum = true, showCover = true, extraMenu = null, limit = 0 } = $props()
+  let { tracks = [], numbered = false, showAlbum = true, showCover = true, extraMenu = null, limit = 0, radio = false } = $props()
 
   let shown = $derived(limit ? tracks.slice(0, limit) : tracks)
 
   function play(i) {
     const t = tracks[i]
     if (player.track?.id === t.id) return api.toggle()
+    if (radio) return playFromSearch(t)
     api.play(tracks, i)
   }
 

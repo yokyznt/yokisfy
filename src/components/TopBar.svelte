@@ -3,6 +3,7 @@
   import Cover from './Cover.svelte'
   import { ui, back, root, go } from '../lib/state.svelte.js'
   import { api } from '../lib/api.js'
+  import { playFromSearch } from '../lib/actions.js'
 
   let q = $state(ui.searchCache?.q || '')
   let open = $state(false)
@@ -58,8 +59,7 @@
     if (!it) return full()
     open = false
     if (it.k === 't') {
-      const list = res.tracks
-      api.play(list, list.indexOf(it.t))
+      playFromSearch(it.t)
     } else go('artist', it.a.id)
   }
 

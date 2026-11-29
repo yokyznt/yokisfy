@@ -41,6 +41,7 @@ export const player = $state({
   repeat: 'off',
   error: null,
   external: false,
+  device: null,
   queue: [],
   at: 0
 })
@@ -231,4 +232,14 @@ export function bestLabel(t) {
 
 export function isLocal(t) {
   return !!(ui.local[t.id] || t.localPath)
+}
+
+export function splitArtists(s) {
+  if (!s) return []
+  const parts = String(s)
+    .replace(/\s*\((?:feat\.?|ft\.?|featuring|con|with)\s+([^)]*)\)/gi, ', $1')
+    .split(/\s*(?:,|;|\/|\s&\s|\s(?:feat\.?|ft\.?|featuring|con|with|x|vs\.?)\s)\s*/i)
+    .map((x) => x.trim())
+    .filter(Boolean)
+  return [...new Set(parts)]
 }

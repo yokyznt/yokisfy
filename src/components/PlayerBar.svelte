@@ -82,6 +82,7 @@
 
 <footer class="pb" class:empty={!t}>
   <div class="pb-progress-mobile" style={`--p:${pct}%`} aria-hidden="true"></div>
+  {#if player.device && t}<button class="pb-device" onclick={outputMenu}><Icon name="output" size={13} /> Sonando en {player.device}</button>{/if}
   <div class="pb-left">
     {#if t}
       <button class="pb-open" onclick={() => (ui.fullPlayer = true)} aria-label="Abrir reproductor">

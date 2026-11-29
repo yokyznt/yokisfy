@@ -18,7 +18,7 @@
   let loadAt = 0
   let fadeT = null
 
-  let active = $derived(!!player.track && player.track.source === 'youtube' && player.external)
+  let active = $derived(!!player.track && player.track.source === 'youtube' && player.external && !player.device)
   let ids = $derived(active ? (player.track.formats || []).filter((f) => f.kind === 'yt').map((f) => f.url) : [])
   let src = $derived(firstId ? `https://www.youtube-nocookie.com/embed/${firstId}?enablejsapi=1&autoplay=1&playsinline=1&rel=0&iv_load_policy=3&origin=${encodeURIComponent(location.origin)}` : '')
 
