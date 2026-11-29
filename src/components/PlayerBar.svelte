@@ -1,4 +1,5 @@
 <script>
+  import ArtistLinks from './ArtistLinks.svelte'
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
   import Volume from './Volume.svelte'
@@ -110,7 +111,7 @@
         <span class="pb-cover"><Cover src={t.cover} size={76} /></span>
         <span class="pb-meta">
           <span class="pb-title">{t.title}</span>
-          <span class="pb-artist">{t.artist}</span>
+          <span class="pb-artist"><ArtistLinks name={t.artist} live={t.live} inline /></span>
         </span>
       </button>
       <button class="icon-btn like" class:on={ui.liked[t.id]} onclick={() => like(t)} aria-label="Me gusta">

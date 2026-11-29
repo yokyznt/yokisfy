@@ -102,7 +102,7 @@
             {#each res.tracks as t, i (t.id)}
               <button class="qs-row" class:on={sel === i} role="option" aria-selected={sel === i} onpointerenter={() => (sel = i)} onclick={() => pick({ k: 't', t })}>
                 <Cover src={t.cover} size={40} radius={6} />
-                <span class="qs-t"><b>{t.title}</b><small>{i < res.local ? 'Biblioteca · ' : ''}{t.artist}</small></span>
+                <span class="qs-t"><b>{t.title}</b><small>{t.artist}</small></span>
                 <Icon name="play" size={16} />
               </button>
             {/each}

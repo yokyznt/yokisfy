@@ -1,12 +1,22 @@
 <script>
   import { go, splitArtists } from '../lib/state.svelte.js'
 
-  let { name = '', live = false, cls = 'link-artist' } = $props()
-  let list = $derived(splitArtists(name))
+  let { name = '', live = false, cls = 'link-artist', inline = false } = $props()
+  let list = $derived(live ? [name] : splitArtists(name))
+
+  function open(e, a) {
+    e.stopPropagation()
+    e.preventDefault()
+    if (!live) go('artist', a)
+  }
 </script>
 
-{#if live || list.length < 2}
-  <button class={cls} onclick={() => !live && go('artist', list[0] || name)}>{name}</button>
-{:else}
-  {#each list as a, i (a)}<button class={cls} onclick={() => go('artist', a)}>{a}</button>{#if i < list.length - 1}<span class="artist-sep">, </span>{/if}{/each}
-{/if}
+<span class="artists">
+  {#each list as a (a)}
+    {#if inline}
+      <span class={cls} role="link" tabindex="-1" onclick={(e) => open(e, a)} onkeydown={(e) => e.key === 'Enter' && open(e, a)}>{a}</span>
+    {:else}
+      <button class={cls} onclick={(e) => open(e, a)}>{a}</button>
+    {/if}
+  {/each}
+</span>

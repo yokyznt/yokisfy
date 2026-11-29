@@ -1,4 +1,5 @@
 <script>
+  import ArtistLinks from './ArtistLinks.svelte'
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
   import { api } from '../lib/api.js'
@@ -42,7 +43,7 @@
           <span class="tl-title">{t.title}</span>
           <span class="tl-artist">
             {#if isLocal(t)}<span class="dot-ok" title="Descargada"><Icon name="check" size={11} stroke={3} /></span>{/if}
-            {t.artist}
+            <ArtistLinks name={t.artist} live={t.live} inline />
           </span>
         </span>
       </button>
