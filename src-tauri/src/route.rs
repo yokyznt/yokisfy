@@ -103,7 +103,16 @@ fn family() -> Vec<u32> {
     }
 }
 
+static ROUTED: std::sync::Mutex<(String, Vec<u32>)> = std::sync::Mutex::new((String::new(), Vec::new()));
+
+pub fn reset() {
+    if let Ok(mut g) = ROUTED.lock() {
+        g.1.clear();
+    }
+}
+
 pub fn route(id: Option<String>) -> usize {
+    let id_key = id.clone();
     com(move || unsafe {
         let cls = HSTRING::from("Windows.Media.Internal.AudioPolicyConfig");
         let f: IPolicy = match RoGetActivationFactory::<IUnknown>(&cls).and_then(|u| u.cast::<IPolicy>()) {
@@ -121,12 +130,25 @@ pub fn route(id: Option<String>) -> usize {
         let ptr: *mut c_void = h.as_ref().map(|h| std::mem::transmute_copy::<HSTRING, *mut c_void>(h)).unwrap_or(std::ptr::null_mut());
         let mut n = 0;
         let fam = family();
+        let key = id_key.clone().unwrap_or_default();
+        let mut done = ROUTED.lock().unwrap_or_else(|e| e.into_inner());
+        if done.0 != key {
+            done.0 = key;
+            done.1.clear();
+        }
+        done.1.retain(|p| fam.contains(p));
         for pid in &fam {
+            if done.1.contains(pid) {
+                continue;
+            }
             let q = if *pid == std::process::id() { std::ptr::null_mut() } else { ptr };
             let a = f.set(*pid, eRender.0, eConsole.0, q);
             let b = f.set(*pid, eRender.0, eMultimedia.0, q);
-            if a.is_ok() && b.is_ok() && *pid != std::process::id() {
-                n += 1;
+            if a.is_ok() && b.is_ok() {
+                done.1.push(*pid);
+                if *pid != std::process::id() {
+                    n += 1;
+                }
             }
         }
         n

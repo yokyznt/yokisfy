@@ -15,7 +15,7 @@
   function chain(v) {
     if (el === v && ctx) return
     try {
-      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)()
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' })
       node = ctx.createMediaElementSource(v)
       el = v
       gain = ctx.createGain()

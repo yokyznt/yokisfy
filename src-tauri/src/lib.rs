@@ -770,7 +770,12 @@ async fn set_output(core: &Core, id: Option<String>, name: Option<String>) -> R<
     core.player.set_device(name.clone());
     #[cfg(windows)]
     {
-        let n = tauri::async_runtime::spawn_blocking(move || route::route(id)).await.unwrap_or(0);
+        let n = tauri::async_runtime::spawn_blocking(move || {
+            route::reset();
+            route::route(id)
+        })
+        .await
+        .unwrap_or(0);
         return Ok(n);
     }
     #[cfg(not(windows))]
