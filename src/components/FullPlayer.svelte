@@ -176,10 +176,12 @@
         <div class="fx-art" class:fx-art-corner={lyrOn && hasLines && side === 'right'}>
           <MeltCover src={t.cover} size={lyrOn && hasLines ? ART[side] : 'min(80vw, 50vh)'} radius={side === 'top' && lyrOn ? 12 : 16} />
           {#if lyrOn && hasLines}
-            <div class="fx-art-meta">
-              <strong>{t.title}</strong>
-              <span class="fx-artists"><ArtistLinks name={t.artist} live={t.live} /></span>
-            </div>
+            {#key t.id}
+              <div class="fx-art-meta">
+                <strong>{t.title}</strong>
+                <span class="fx-artists"><ArtistLinks name={t.artist} live={t.live} /></span>
+              </div>
+            {/key}
           {/if}
         </div>
       {/if}

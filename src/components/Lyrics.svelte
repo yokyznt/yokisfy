@@ -60,7 +60,7 @@
       const a = (k / n) * 100
       const b = ((k + 1) / n) * 100
       k++
-      return [c, p >= b ? 1 : p <= a ? 0 : Math.max(0.1, Math.round(((p - a) / (b - a)) * 10) / 10)]
+      return [c, p >= b ? 1 : p <= a ? 0 : Math.max(0.1, Math.round(((p - a) / (b - a)) * 10) / 10), k - 1]
     })
   }
 
@@ -127,8 +127,8 @@
         {:else}
           {#each line.words as w, wi}
             {@const p = i === cur ? fill(line, wi) : i < cur ? 100 : 0}
-            {#if i === cur}
-              <span class="ly-w chars" class:lit={p >= 100} class:ly-cur={p > 0 && p < 100} style={`--e:${emph(line, wi)};--i:${wi}`}>{#each chars(w[1], p) as [c, f]}{#if f < 0}{c}{:else}<span class="ly-c" class:lit={f >= 1} class:ing={f > 0 && f < 1} style={f > 0 && f < 1 ? `--f:${f}` : null}>{c}</span>{/if}{/each}</span>
+            {#if i === cur || i === cur - 1}
+              <span class="ly-w chars" class:lit={p >= 100} class:ly-cur={i === cur && p > 0 && p < 100} style={`--e:${emph(line, wi)};--i:${wi}`}>{#each chars(w[1], p) as [c, f, k]}{#if f < 0}{c}{:else}<span class="ly-c" class:lit={f >= 1} class:ing={f > 0 && f < 1} style={`--k:${k}${f > 0 && f < 1 ? `;--f:${f}` : ''}`}>{c}</span>{/if}{/each}</span>
             {:else}
               <span class="ly-w" class:lit={p >= 100} style={`--p:${p}%;--i:${wi}`}>{w[1]}</span>
             {/if}
