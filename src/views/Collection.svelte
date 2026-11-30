@@ -3,8 +3,7 @@
   import Cover from '../components/Cover.svelte'
   import TrackList from '../components/TrackList.svelte'
   import { api, refreshPlaylists } from '../lib/api.js'
-  import { ui, player, totalTime, back, ask, toast, isLocal } from '../lib/state.svelte.js'
-  import { smartDownload, canDownload } from '../lib/actions.js'
+  import { ui, player, totalTime, back, ask, toast } from '../lib/state.svelte.js'
 
   let { kind, id = null } = $props()
   let tracks = $state([])
@@ -14,7 +13,7 @@
   async function load() {
     if (kind === 'liked') {
       tracks = await api.liked()
-      name = 'Tus me gusta'
+      name = 'Me gusta'
     } else if (kind === 'recent') {
       tracks = await api.recent()
       name = 'Escuchado recientemente'
@@ -41,7 +40,6 @@
   })
 
   let here = $derived(tracks.length && tracks.some((t) => t.id === player.track?.id))
-  let pending = $derived(tracks.filter((t) => !isLocal(t) && canDownload(t)))
 
   async function rename() {
     const n = await ask('Renombrar playlist', name)
@@ -86,14 +84,13 @@
       <Icon name={here && player.playing ? 'pause' : 'play'} size={22} />
     </button>
     <button class="icon-btn" disabled={!tracks.length} onclick={() => { api.shuffle(true); player.shuffle = true; api.play(tracks, Math.floor(Math.random() * tracks.length)) }} aria-label="Aleatorio" title="Aleatorio"><Icon name="shuffle" size={22} /></button>
-    <button class="icon-btn" onclick={(e) => smartDownload(e, pending)} disabled={!pending.length} aria-label="Descargar todo" title="Descargar todo"><Icon name={pending.length || !tracks.length ? 'download' : 'check'} size={22} /></button>
     {#if kind === 'playlist'}
       <button class="icon-btn" onclick={rename} aria-label="Renombrar" title="Renombrar"><Icon name="edit" size={20} /></button>
       <button class="icon-btn" onclick={remove} aria-label="Eliminar playlist" title="Eliminar playlist"><Icon name="trash" size={20} /></button>
     {/if}
   </div>
   {#if loaded && !tracks.length}
-    <p class="empty">{kind === 'liked' ? 'Toca el corazón de una canción para guardarla aquí.' : kind === 'playlist' ? 'Busca canciones y usa “Añadir a playlist”.' : 'Aún no escuchas nada.'}</p>
+    <p class="empty">{kind === 'liked' ? 'Sin favoritas' : kind === 'playlist' ? 'Playlist vacía' : 'Sin historial'}</p>
   {:else}
     <TrackList {tracks} extraMenu={extra} />
   {/if}

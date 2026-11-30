@@ -1,6 +1,7 @@
 <script>
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
+  import ArtistLinks from './ArtistLinks.svelte'
   import { api } from '../lib/api.js'
   import { ui, player, fmt } from '../lib/state.svelte.js'
 
@@ -16,7 +17,7 @@
     <p class="label">Sonando</p>
     <div class="q-row current">
       <Cover src={player.track.cover} size={40} />
-      <span class="q-text"><span class="q-title">{player.track.title}</span><span class="q-artist">{player.track.artist}</span></span>
+      <span class="q-text"><span class="q-title">{player.track.title}</span><span class="q-artist"><ArtistLinks name={player.track.artist} live={player.track.live} inline /></span></span>
       <span class="mono q-dur">{fmt(player.track.duration)}</span>
     </div>
   {/if}
@@ -27,7 +28,7 @@
         <div class="q-row">
           <button class="q-hit" onclick={() => api.jump(i)} aria-label={`Reproducir ${t.title}`}></button>
           <Cover src={t.cover} size={40} />
-          <span class="q-text"><span class="q-title">{t.title}</span><span class="q-artist">{t.artist}</span></span>
+          <span class="q-text"><span class="q-title">{t.title}</span><span class="q-artist"><ArtistLinks name={t.artist} live={t.live} inline /></span></span>
           <button class="icon-btn sm q-x" onclick={() => api.queueRemove(i)} aria-label="Quitar de la cola"><Icon name="close" size={15} /></button>
         </div>
       {/each}
