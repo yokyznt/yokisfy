@@ -37,11 +37,13 @@
 
   $effect(() => {
     let raf
-    const tick = () => {
-      now = performance.now()
+    const gap = ui.settings.mobile || window.innerWidth < 760 ? 250 : 100
+    const tick = (n) => {
       raf = requestAnimationFrame(tick)
+      if (n - now < gap || document.hidden) return
+      now = n
     }
-    if (player.playing && !player.loading) raf = requestAnimationFrame(tick)
+    if (player.playing && !player.loading && !ui.fullPlayer) raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   })
 

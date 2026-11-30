@@ -5,7 +5,6 @@
   import Icon from '../components/Icon.svelte'
   import { api } from '../lib/api.js'
   import { ui, setTheme, toast, THEMES, look, setLook, resetLook, ACCENTS, BACKGROUNDS, FONTS } from '../lib/state.svelte.js'
-  import { open } from '@tauri-apps/plugin-dialog'
   import { openUrl } from '@tauri-apps/plugin-opener'
 
   let jid = $state(ui.settings.jamendo_client_id || '')
@@ -28,16 +27,8 @@
     }, 800)
   }
 
-  async function pickDir() {
-    const d = await open({ directory: true, defaultPath: ui.settings.download_dir_effective })
-    if (d) {
-      await save('download_dir', d)
-      toast('Carpeta de descargas cambiada')
-    }
-  }
 
   let hq = $derived((ui.settings.stream_quality || 'alta') !== 'normal')
-  let fmt = $derived(ui.settings.download_format || 'ask')
   let auto = $derived(ui.settings.autoplay !== 'off')
   let xf = $derived(Number(ui.settings.crossfade ?? 5))
   let autosync = $derived(ui.settings.autosync !== 'off')
@@ -81,8 +72,7 @@
     syncing = true
     try {
       const r = await api.pcSync()
-      const n = (r.missing?.length || 0) + (r.theirs || 0)
-      toast(`Listo con ${r.name}: ${r.received + r.sent} cambios${n ? `, ${n} descargas en camino` : ''}`)
+      toast(`Listo con ${r.name}: ${r.received + r.sent} cambios`)
       ui.settings.last_sync = JSON.stringify({ name: r.name, at: Math.floor(Date.now() / 1000) })
     } catch (e) {
       toast(String(e))
@@ -98,21 +88,6 @@
   }
   loadSrv()
   $effect(() => () => clearTimeout(srvT))
-  let saver = $derived(ui.settings.data_saver === 'on')
-  let dinfo = $state({ saved: 0, ready: 0 })
-  async function loadData() {
-    dinfo = await api.dataInfo().catch(() => dinfo)
-  }
-  loadData()
-  async function toggleSaver() {
-    await save('data_saver', saver ? 'off' : 'on')
-    if (!saver) return
-    toast(ui.metered ? 'Con datos: solo descargado' : 'Descargando favoritas y mixes')
-    setTimeout(loadData, 4000)
-  }
-  function size(b) {
-    return b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${Math.round(b / 1e6)} MB`
-  }
   function copy(v) {
     navigator.clipboard.writeText(v)
     toast('Copiado')
@@ -145,7 +120,7 @@
         <button class="btn ghost sm" onclick={logout}>Salir</button>
       </div>
       <div class="stg-row">
-        <span class="stg-n">Sincronizar me gusta, playlists y descargas</span>
+        <span class="stg-n">Sincronizar me gusta y playlists</span>
         <button class="switch" role="switch" aria-checked={autosync} aria-label="Sincronizar" onclick={() => save('autosync', autosync ? 'off' : 'on')}><i></i></button>
       </div>
     {:else}
@@ -179,10 +154,6 @@
       <span class="stg-n">Calidad máxima (FLAC)</span>
       <button class="switch" role="switch" aria-checked={hq} aria-label="Streaming en alta calidad" onclick={() => save('stream_quality', hq ? 'normal' : 'alta')}><i></i></button>
     </div>
-    <div class="stg-row">
-      <span class="stg-n">Modo sin datos{#if saver}<small>{size(dinfo.saved)} ahorrados · {dinfo.ready} listas sin internet</small>{/if}</span>
-      <button class="switch" role="switch" aria-checked={saver} aria-label="Modo sin datos" onclick={toggleSaver}><i></i></button>
-    </div>
     {#if !ui.settings.mobile}
       <div class="stg-row">
         <span class="stg-n">Salida de audio</span>
@@ -191,21 +162,6 @@
     {/if}
   </section>
 
-  <h2 class="stg-h">Descargas</h2>
-  <section class="stg-card">
-    <div class="stg-row wrap">
-      <span class="stg-n">Formato</span>
-      <div class="seg">
-        {#each [['ask', 'Preguntar'], ['lossless', 'Sin pérdida'], ['high', 'Alta'], ['normal', 'Ligera']] as [k, l]}
-          <button class:on={({ flac: 'lossless', mp3: 'high', ogg: 'high' }[fmt] || fmt) === k} onclick={() => save('download_format', k)}>{l}</button>
-        {/each}
-      </div>
-    </div>
-    <div class="stg-row">
-      <span class="stg-n">Carpeta<small class="mono">{ui.settings.download_dir_effective}</small></span>
-      {#if !ui.settings.mobile}<button class="btn ghost sm" onclick={pickDir}><Icon name="folder" size={16} /> Cambiar</button>{/if}
-    </div>
-  </section>
 
   <h2 class="stg-h">Apariencia</h2>
   <section class="stg-card">
@@ -302,7 +258,7 @@
   <section class="stg-about">
     <span>Yokisfy {version} · GPL-3.0</span>
     <button class="link" onclick={() => checkUpdate(true)}>Buscar actualizaciones</button>
-    <button class="link" onclick={() => openUrl('https://github.com/yokyznt/yokisfy/releases/latest')}>Descargas</button>
+    <button class="link" onclick={() => openUrl('https://github.com/yokyznt/yokisfy/releases/latest')}>Versiones</button>
     <button class="link" onclick={report}>Reportar problema</button>
   </section>
 </div>

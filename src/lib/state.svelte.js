@@ -12,12 +12,10 @@ export const ui = $state({
   playlists: [],
   liked: {},
   local: {},
-  downloads: {},
   settings: {},
   theme: typeof document !== 'undefined' ? document.documentElement.dataset.theme : 'dark',
   homeCache: null,
   importing: null,
-  scanning: null,
   lyrics: false,
   nowOpen: typeof localStorage !== 'undefined' && localStorage.getItem('yk-nowOpen') === '0' ? false : undefined,
   fpMode: (typeof localStorage !== 'undefined' && localStorage.getItem('yk-fpMode')) || 'cover',
@@ -228,13 +226,13 @@ export function sourceName(s) {
 }
 
 export function bestLabel(t) {
-  if (ui.local[t.id] || t.localPath) return null
+  if (t.localPath) return null
   const f = t.formats?.find((f) => f.kind !== 'wav' && f.kind !== 'yt')
   return f ? f.label.split(' ')[0] : null
 }
 
 export function isLocal(t) {
-  return !!(ui.local[t.id] || t.localPath)
+  return !!(t.localPath)
 }
 
 export function splitArtists(s) {

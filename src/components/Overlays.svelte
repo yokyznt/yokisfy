@@ -2,7 +2,6 @@
   import Icon from './Icon.svelte'
   import { ui } from '../lib/state.svelte.js'
   import { installUpdate } from '../lib/update.js'
-  import QualityDialog from './QualityDialog.svelte'
   let input = $state()
   let value = $state('')
 
@@ -35,7 +34,6 @@
   </form>
 {/if}
 
-<QualityDialog />
 
 {#if ui.update && !ui.update.dismissed}
   <div class="update-card" role="status">
@@ -47,13 +45,6 @@
       <button class="btn primary sm" onclick={() => installUpdate()}>Actualizar</button>
       <button class="icon-btn sm" onclick={() => (ui.update = { ...ui.update, dismissed: true })} aria-label="Ahora no"><Icon name="close" size={15} /></button>
     {/if}
-  </div>
-{/if}
-
-{#if ui.scanning}
-  <div class="import-card" role="status" aria-live="polite">
-    <span>Buscando versiones gratis para descargar{ui.scanning.total ? ` · ${ui.scanning.done} de ${ui.scanning.total}` : '…'}</span>
-    <div class="import-bar"><span style={`width:${ui.scanning.total ? (ui.scanning.done / ui.scanning.total) * 100 : 4}%`}></span></div>
   </div>
 {/if}
 

@@ -53,9 +53,11 @@
   $effect(() => {
     if (!ui.fullPlayer) return
     let raf
-    const tick = () => {
-      now = performance.now()
+    const slow = window.innerWidth < 760 || /android/i.test(navigator.userAgent)
+    const tick = (n) => {
       raf = requestAnimationFrame(tick)
+      if (n - now < (slow ? 32 : 15)) return
+      now = n
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
@@ -153,7 +155,7 @@
       <Visualizer {colors} {preset} />
       {#if !lyrOn}<button class="fp-viz-hit" onclick={() => (preset = (preset + 1) % 3)} aria-label="Cambiar animación"></button>{/if}
     {:else if bg === 'cover'}
-      <CoverFlow cover={t.cover} {colors} />
+      <div class="cf"><MeltCover src={t.cover} bg /></div>
     {/if}
 
     <header class="fp-head fp-chrome">
@@ -202,7 +204,7 @@
       {:else if !(lyrOn && hasLines)}
         <div class="fp-mini">
           <strong>{t.title}</strong>
-          <span>{t.artist}</span>
+          <span><ArtistLinks name={t.artist} live={t.live} inline /></span>
         </div>
       {/if}
       {#if t.live}<span class="live-pill mono"><i></i>EN VIVO · {fmt(pos)}</span>{:else}<input type="range" class="range big" min="0" max={player.duration || 1} step="0.1" value={pos} style={`--p:${pct}%`} oninput={(e) => (drag = Number(e.currentTarget.value))} onchange={(e) => { const v = Number(e.currentTarget.value); player.position = v; player.at = performance.now(); drag = null; api.seek(v) }} aria-label="Posición" />

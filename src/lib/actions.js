@@ -1,85 +1,11 @@
 import { api, refreshPlaylists } from './api.js'
 import { ui, player, toast, go, openMenu, ask, splitArtists } from './state.svelte.js'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
-import { chooseQuality, savedTier, pick } from './quality.js'
 
 export async function like(t) {
   const on = await api.toggleLike(t)
   if (on) ui.liked[t.id] = true
   else delete ui.liked[t.id]
-}
-
-export function canDownload(t) {
-  return !!(t.downloadable && t.formats?.length)
-}
-
-export async function download(t, kind = null) {
-  if (!canDownload(t)) return toast('El artista solo permite escucharla en streaming')
-  ui.downloads[t.id] = { id: t.id, title: t.title, artist: t.artist, format: kind || t.formats[0].label, received: 0, total: null, state: 'queued' }
-  try {
-    await api.download(t, kind)
-  } catch {
-    delete ui.downloads[t.id]
-  }
-}
-
-async function tierFor(tracks) {
-  const saved = savedTier()
-  if (saved && saved !== 'ask') return saved
-  return chooseQuality(tracks)
-}
-
-export async function downloadAll(tracks) {
-  const todo = tracks.filter((t) => !t.live && !isLocalTrack(t))
-  if (!todo.length) return toast('Ya está todo descargado')
-  if (ui.scanning) return toast('Ya estoy buscando otras canciones, espera un momento')
-  ui.scanning = { done: 0, total: todo.length }
-  let found
-  try {
-    found = await api.freeVersions(todo)
-  } catch {
-    ui.scanning = null
-    return
-  }
-  ui.scanning = null
-  const pairs = todo.map((t, i) => [t, found[i]]).filter(([, f]) => f)
-  const online = todo.length - pairs.length
-  if (!pairs.length) return toast(`Ninguna tiene versión gratis para descargar; ${online} se escuchan en línea`)
-  const tier = await tierFor(pairs.map(([, f]) => f))
-  if (!tier) return
-  toast(`Descargando ${pairs.length}${online ? ` · ${online} solo se pueden escuchar en línea` : ''}`)
-  let next = 0
-  const worker = async () => {
-    while (next < pairs.length) {
-      const [orig, free] = pairs[next++]
-      const f = pick(free, tier)?.f
-      ui.downloads[orig.id] = { id: orig.id, title: orig.title, artist: orig.artist, format: f?.label || '', received: 0, total: null, state: 'queued' }
-      try {
-        const t = await api.downloadAs(orig, free, f?.label || null)
-        if (t.localPath) ui.local[orig.id] = t.localPath
-        if (ui.downloads[orig.id]?.state !== 'done') delete ui.downloads[orig.id]
-      } catch {
-        delete ui.downloads[orig.id]
-      }
-    }
-  }
-  await Promise.all([worker(), worker()])
-}
-
-function isLocalTrack(t) {
-  return !!(ui.local[t.id] || t.localPath)
-}
-
-export async function smartDownload(event, tracks) {
-  const list = (Array.isArray(tracks) ? tracks : [tracks]).filter(canDownload)
-  if (!list.length) return toast('El artista solo permite escuchar este álbum en streaming')
-  const tier = await tierFor(list)
-  if (!tier) return
-  for (const t of list) {
-    const f = pick(t, tier)?.f
-    if (f) download(t, f.label)
-  }
-  toast(list.length > 1 ? `Descargando ${list.length} canciones` : `Descargando ${list[0].title}`)
 }
 
 export async function newPlaylist(tracks = []) {
@@ -99,7 +25,7 @@ export async function importSpotify() {
     const r = await api.importSpotify(link.trim())
     await refreshPlaylists()
     go('playlist', r.playlistId)
-    const parts = [`${r.free} gratis para descargar`, `${r.youtube} desde YouTube`]
+    const parts = [`${r.free + r.youtube} encontradas`]
     if (r.missing.length) parts.push(`${r.missing.length} sin encontrar`)
     toast(`«${r.name}»: ${parts.join(', ')}`)
   } catch {
@@ -149,11 +75,7 @@ export function trackMenu(event, t, extra = []) {
     { label: 'Reproducir a continuación', icon: 'next', action: () => api.playNext(t).then(() => toast('Sonará a continuación')) },
     { label: 'Añadir a la cola', icon: 'queue', action: () => api.enqueue([t]).then(() => toast('Añadida a la cola')) },
     { label: 'Añadir a playlist', icon: 'list', sub: () => playlistItems([t]) },
-    ui.local[t.id] || t.localPath
-      ? { label: 'Mostrar en carpeta', icon: 'folder', action: () => revealItemInDir(ui.local[t.id] || t.localPath) }
-      : canDownload(t)
-        ? { label: 'Descargar', icon: 'download', action: (e) => smartDownload(e, t) }
-        : { label: 'Solo streaming', icon: 'download', disabled: true },
+    t.localPath ? { label: 'Mostrar en carpeta', icon: 'folder', action: () => revealItemInDir(t.localPath) } : null,
     t.albumId ? { label: 'Ir al álbum', icon: 'disc', action: () => go('album', t.albumId) } : null,
     ...(t.artist && !t.live ? (splitArtists(t.artist).length > 1 ? splitArtists(t.artist).map((a) => ({ label: `Ir a ${a}`, icon: 'mic', action: () => go('artist', a) })) : [{ label: 'Ir al artista', icon: 'mic', action: () => go('artist', t.artist) }]) : []),
     t.source === 'youtube' ? { label: 'Copiar link', icon: 'list', action: () => copyLink(t) } : null,

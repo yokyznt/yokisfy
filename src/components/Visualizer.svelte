@@ -391,7 +391,14 @@ void main(){
       gl.uniform4f(U.sa, l.spec[0], l.spec[1], l.spec[2], l.spec[3])
       gl.uniform4f(U.sb, l.spec[4], l.spec[5], l.spec[6], l.spec[7])
     }
+    const slowDev = window.innerWidth < 760 || /android/i.test(navigator.userAgent)
+    let lastF = 0
     const draw = (now) => {
+      if (now - lastF < (slowDev ? 32 : 15) || document.hidden) {
+        raf = requestAnimationFrame(draw)
+        return
+      }
+      lastF = now
       const m = curMode()
       const l = levels()
       clock += Math.min(0.1, (now - last) / 1000) * (0.55 + l.mood * 0.6 + l.rms * 1.3 + l.beat * 1.6)

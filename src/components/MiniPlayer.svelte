@@ -12,9 +12,10 @@
 
   $effect(() => {
     let raf
-    const tick = () => {
-      now = performance.now()
+    const tick = (n) => {
       raf = requestAnimationFrame(tick)
+      if (n - now < 100 || document.hidden) return
+      now = n
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)

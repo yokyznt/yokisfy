@@ -7,7 +7,6 @@ mod presence;
 use serde_json::json;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
-use yokisfy_core::download::Progress;
 use yokisfy_core::library::{Playlist, PlaylistDetail};
 use yokisfy_core::player::Event;
 use tauri_plugin_yk_media::MediaState;
@@ -238,20 +237,6 @@ fn recent(core: C<'_>) -> R<Vec<Track>> {
     core.lib.recent(24)
 }
 
-#[tauri::command]
-fn downloads(core: C<'_>) -> R<Vec<Track>> {
-    core.lib.downloads()
-}
-
-#[tauri::command]
-async fn download(app: AppHandle, core: C<'_>, track: Track, kind: Option<String>) -> R<Track> {
-    let h = app.clone();
-    core.download(track, kind, &move |p: Progress| {
-        let _ = h.emit("download", p);
-    })
-    .await
-}
-
 static LAST_STATUS: std::sync::Mutex<Option<serde_json::Value>> = std::sync::Mutex::new(None);
 static HANDOFF: std::sync::Mutex<Option<(std::time::Instant, serde_json::Value)>> = std::sync::Mutex::new(None);
 
@@ -343,73 +328,6 @@ async fn speech(app: AppHandle) -> R<String> {
 
 static METERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static CORE_REF: std::sync::OnceLock<Arc<Core>> = std::sync::OnceLock::new();
-static FILL_AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
-
-fn saver_on(core: &Core) -> bool {
-    core.lib.setting("data_saver").as_deref() == Some("on")
-}
-
-fn apply_saver(core: &Core) {
-    yokisfy_core::player::OFFLINE_ONLY.store(saver_on(core) && METERED.load(std::sync::atomic::Ordering::SeqCst), std::sync::atomic::Ordering::Relaxed);
-}
-
-fn count_saved(t: &Track) {
-    if !METERED.load(std::sync::atomic::Ordering::SeqCst) {
-        return;
-    }
-    let (Some(p), Some(c)) = (t.local_path.clone(), CORE_REF.get()) else { return };
-    let Ok(m) = std::fs::metadata(&p) else { return };
-    let n = c.lib.setting("data_saved").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0) + m.len();
-    let _ = c.lib.set_setting("data_saved", &n.to_string());
-}
-
-fn wifi_fill(app: AppHandle) {
-    let core = app.state::<Arc<Core>>().inner().clone();
-    if !saver_on(&core) || METERED.load(std::sync::atomic::Ordering::SeqCst) {
-        return;
-    }
-    {
-        let Ok(mut g) = FILL_AT.lock() else { return };
-        if g.map(|t| t.elapsed() < std::time::Duration::from_secs(1800)).unwrap_or(false) {
-            return;
-        }
-        *g = Some(std::time::Instant::now());
-    }
-    tauri::async_runtime::spawn(async move {
-        let mut want: Vec<Track> = core.lib.liked().unwrap_or_default().into_iter().take(200).collect();
-        for kind in ["daily", "top"] {
-            if let Ok(d) = core.mix(kind).await {
-                want.extend(d.tracks);
-            }
-        }
-        let mut seen = std::collections::HashSet::new();
-        let want: Vec<Track> = want
-            .into_iter()
-            .filter(|t| t.local_path.as_ref().map(|p| !std::path::Path::new(p).exists()).unwrap_or(true) && t.downloadable && !t.live && t.source != "youtube" && seen.insert(t.id.clone()))
-            .collect();
-        let mut got = 0;
-        for t in want {
-            if METERED.load(std::sync::atomic::Ordering::SeqCst) || !saver_on(&core) {
-                break;
-            }
-            let h = app.clone();
-            if core.download(t, None, &move |p: Progress| {
-                let _ = h.emit("download", p);
-            }).await.is_ok() {
-                got += 1;
-            }
-        }
-        if got > 0 {
-            let _ = app.emit("synced", got);
-        }
-    });
-}
-
-#[tauri::command]
-fn data_info(core: C<'_>) -> serde_json::Value {
-    let ready = core.lib.downloads().map(|d| d.iter().filter(|t| t.local_path.as_ref().map(|p| std::path::Path::new(p).exists()).unwrap_or(false)).count()).unwrap_or(0);
-    json!({ "metered": METERED.load(std::sync::atomic::Ordering::SeqCst), "saved": core.lib.setting("data_saved").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0), "ready": ready })
-}
 
 struct TvLink {
     tv: yokisfy_core::tv::Tv,
@@ -982,46 +900,10 @@ fn tunnel(core: &Core, port: Option<u16>) {
 
 #[tauri::command]
 async fn pc_sync(app: AppHandle, core: C<'_>) -> R<serde_json::Value> {
-    let r = core.pc_sync().await?;
-    fetch_missing(&app, serde_json::from_value(r["missing"].clone()).unwrap_or_default());
-    Ok(r)
+    let _ = app;
+    core.pc_sync().await
 }
 
-static FETCHING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-
-fn fetch_missing(app: &AppHandle, tracks: Vec<Track>) -> usize {
-    let tracks: Vec<Track> = {
-        let Ok(mut g) = FETCHING.lock() else { return 0 };
-        let mut out = Vec::new();
-        for t in tracks {
-            if !g.contains(&t.id) {
-                g.push(t.id.clone());
-                out.push(t);
-            }
-        }
-        out
-    };
-    let n = tracks.len();
-    if n == 0 {
-        return 0;
-    }
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        let core = app.state::<Arc<Core>>().inner().clone();
-        for t in tracks {
-            let h = app.clone();
-            let id = t.id.clone();
-            let _ = core.download(t, None, &move |p: Progress| {
-                let _ = h.emit("download", p);
-            }).await;
-            if let Ok(mut g) = FETCHING.lock() {
-                g.retain(|x| x != &id);
-            }
-            let _ = app.emit("synced", 1);
-        }
-    });
-    n
-}
 
 async fn autosync(app: AppHandle) {
     tokio::time::sleep(std::time::Duration::from_secs(20)).await;
@@ -1029,9 +911,8 @@ async fn autosync(app: AppHandle) {
         let core = app.state::<Arc<Core>>().inner().clone();
         if core.lib.setting("autosync").as_deref() != Some("off") {
             if let Ok(r) = core.pc_sync().await {
-                let n = fetch_missing(&app, serde_json::from_value(r["missing"].clone()).unwrap_or_default());
-                if r["received"].as_u64().unwrap_or(0) > 0 || n > 0 {
-                    let _ = app.emit("synced", r["received"].as_u64().unwrap_or(0) as usize + n);
+                if r["received"].as_u64().unwrap_or(0) > 0 {
+                    let _ = app.emit("synced", r["received"].as_u64().unwrap_or(0) as usize);
                 }
                 let _ = core.lib.set_setting("last_sync", &json!({ "name": r["name"], "at": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }).to_string());
             }
@@ -1081,11 +962,6 @@ async fn open_mini(app: AppHandle) {
 }
 
 #[tauri::command]
-async fn format_sizes(core: C<'_>, urls: Vec<String>) -> R<Vec<Option<u64>>> {
-    Ok(core.format_sizes(urls).await)
-}
-
-#[tauri::command]
 fn levels() -> [f32; 3] {
     yokisfy_core::audio::levels()
 }
@@ -1107,25 +983,6 @@ async fn palette(core: C<'_>, url: String) -> R<Vec<String>> {
 #[tauri::command]
 async fn lyrics(core: C<'_>, track: Track) -> R<Option<yokisfy_core::lyrics::Lyrics>> {
     core.lyrics(&track).await
-}
-
-#[tauri::command]
-async fn free_versions(app: AppHandle, core: C<'_>, tracks: Vec<Track>) -> R<Vec<Option<Track>>> {
-    let h = app.clone();
-    Ok(core
-        .free_versions(tracks, &move |done, total| {
-            let _ = h.emit("scan", json!({ "done": done, "total": total }));
-        })
-        .await)
-}
-
-#[tauri::command]
-async fn download_as(app: AppHandle, core: C<'_>, original: Track, free: Track, kind: Option<String>) -> R<Track> {
-    let h = app.clone();
-    core.download_as(original, free, kind, &move |p: Progress| {
-        let _ = h.emit("download", p);
-    })
-    .await
 }
 
 #[tauri::command]
@@ -1181,11 +1038,6 @@ fn ext_failed(core: C<'_>, error: String) {
 }
 
 #[tauri::command]
-fn delete_download(core: C<'_>, id: String) -> R<()> {
-    core.delete_download(&id)
-}
-
-#[tauri::command]
 fn settings(core: C<'_>) -> R<serde_json::Value> {
     let mut m = core.lib.settings()?;
     m.insert("download_dir_effective".into(), json!(core.download_dir().to_string_lossy()));
@@ -1205,13 +1057,6 @@ async fn set_setting(app: AppHandle, core: C<'_>, key: String, value: String) ->
     }
     if key == "share_library" || key == "autosync" {
         apply_server(&app).await;
-    }
-    if key == "data_saver" {
-        apply_saver(&core);
-        if let Ok(mut g) = FILL_AT.lock() {
-            *g = None;
-        }
-        wifi_fill(app.clone());
     }
     if key == "internet" {
         let port = app.state::<Srv>().lock().await.as_ref().map(|h| h.port);
@@ -1276,9 +1121,7 @@ fn remote(app: AppHandle) -> server::Remote {
                     if n > 0 {
                         let _ = app.emit("synced", n);
                     }
-                    let theirs: Vec<Track> = serde_json::from_value(arg.get("downloads").cloned().unwrap_or_default()).unwrap_or_default();
-                    let d = if core.lib.setting("autosync").as_deref() != Some("off") { fetch_missing(&app, core.missing(theirs)) } else { 0 };
-                    json!({ "added": n, "downloading": d })
+                    json!({ "added": n, "downloading": 0 })
                 }
                 "party_now" => {
                     let on = server::PARTY.load(std::sync::atomic::Ordering::Relaxed);
@@ -1535,7 +1378,6 @@ pub fn run() {
                                     }
                                 });
                             }
-                            count_saved(&t);
                             h.emit("started", t)
                         }
                         Event::ExtSeek(p) => h.emit("ext-seek", p),
@@ -1572,7 +1414,6 @@ pub fn run() {
             }
             {
                 use tauri_plugin_yk_media::MediaExt;
-                let c2 = core.clone();
                 let h2 = app.handle().clone();
                 app.media().listen(move |v| {
                     match v["action"].as_str().unwrap_or("") {
@@ -1585,11 +1426,7 @@ pub fn run() {
                         "net" => {
                             let m = v["metered"].as_bool().unwrap_or(false);
                             METERED.store(m, std::sync::atomic::Ordering::SeqCst);
-                            apply_saver(&c2);
                             let _ = h2.emit("net", m);
-                            if !m {
-                                wifi_fill(h2.clone());
-                            }
                         }
                         "play" | "pause" | "next" | "prev" | "seek" => {
                             let c = v["action"].as_str().unwrap_or_default();
@@ -1608,7 +1445,6 @@ pub fn run() {
                 presence::set_enabled(core.lib.setting("discord").as_deref() != Some("off"));
             }
             let _ = CORE_REF.set(core.clone());
-            apply_saver(&core);
             app.manage(core.clone());
             app.manage(Srv::default());
             let h3 = app.handle().clone();
@@ -1646,8 +1482,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             search, album, home, stations, start_radio, play, toggle, set_playing, next, prev, seek, volume, enqueue, play_next, jump, queue_remove, shuffle, repeat,
             playlists, playlist, playlist_create, playlist_rename, playlist_delete, playlist_add, playlist_remove, liked, liked_ids, toggle_like,
-            recent, downloads, download, format_sizes, delete_download, settings, set_setting, server_info, pc_library,
-            import_spotify, pc_link, account_login, account_logout, party_join, data_info, radio_tracks, connect_devices, connect_switch, connect_fg, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, free_versions, download_as, ext_progress, ext_ended, ext_failed
+            recent, settings, set_setting, server_info, pc_library,
+            import_spotify, pc_link, account_login, account_logout, party_join, radio_tracks, connect_devices, connect_switch, connect_fg, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, ext_progress, ext_ended, ext_failed
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar Yokisfy");

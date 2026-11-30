@@ -8,14 +8,21 @@
     const stop = useLevels()
     let raf
     let lv = 0
-    const tick = () => {
-      const l = levels()
-      lv += ((l.low * 0.7 + l.rms * 0.3) - lv) * 0.12
-      if (el) {
-        el.style.setProperty('--lv', lv.toFixed(3))
-        el.style.setProperty('--bt', l.beat.toFixed(3))
-      }
+    let last = 0
+    let sl = ''
+    let sb = ''
+    const tick = (now) => {
       raf = requestAnimationFrame(tick)
+      if (now - last < 50 || document.hidden || el?.closest('.vbg')) return
+      last = now
+      const l = levels()
+      lv += ((l.low * 0.7 + l.rms * 0.3) - lv) * 0.3
+      if (el) {
+        const a = lv.toFixed(2)
+        const b = l.beat.toFixed(2)
+        if (a !== sl) el.style.setProperty('--lv', (sl = a))
+        if (b !== sb) el.style.setProperty('--bt', (sb = b))
+      }
     }
     raf = requestAnimationFrame(tick)
     return () => {

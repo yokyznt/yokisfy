@@ -71,7 +71,7 @@
       <button class="switch" role="switch" aria-checked={cfg.enabled} aria-label="Activar ecualizador" onclick={() => { cfg.enabled = !cfg.enabled; save() }}><i></i></button>
       <button class="icon-btn sm" onclick={() => (ui.eqOpen = false)} aria-label="Cerrar"><Icon name="close" size={16} /></button>
     </div>
-    {#if yt}<p class="eq-note">Esta canción viene de YouTube y ahí el ecualizador no aplica. Funciona con todo lo demás: descargas, música libre, radios y tu carpeta Música.</p>{/if}
+    {#if yt}<p class="eq-note">Esta canción viene de YouTube y ahí el ecualizador no aplica. Funciona con todo lo demás: música libre, radios y tu carpeta Música.</p>{/if}
     <div class="eq-presets">
       {#each PRESETS as p}
         <button class="chip" class:on={cfg.enabled && active === p[0]} onclick={() => preset(p)}>{p[0]}</button>

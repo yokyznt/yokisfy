@@ -17,7 +17,6 @@
   import Album from './views/Album.svelte'
   import Collection from './views/Collection.svelte'
   import Library from './views/Library.svelte'
-  import Downloads from './views/Downloads.svelte'
   import Settings from './views/Settings.svelte'
   import Stats from './views/Stats.svelte'
   import Party from './views/Party.svelte'
@@ -76,11 +75,9 @@
   const nav = [
     ['home', 'Inicio', 'home'],
     ['search', 'Buscar', 'search'],
-    ['library', 'Biblioteca', 'library'],
-    ['downloads', 'Descargas', 'download']
+    ['library', 'Biblioteca', 'library']
   ]
 
-  let activeDownloads = $derived(Object.values(ui.downloads).filter((d) => d.state === 'downloading' || d.state === 'queued').length)
 
   function isRoot(name) {
     const v = ui.view.name
@@ -125,7 +122,7 @@
   {#if ready}<MiniPlayer />{/if}
 {:else}
 
-<div class="app" class:queue-open={ui.queueOpen} class:now-open={!ui.queueOpen && ui.nowOpen !== false && !!player.track}>
+<div class="app" class:under-fp={ui.fullPlayer} class:queue-open={ui.queueOpen} class:now-open={!ui.queueOpen && ui.nowOpen !== false && !!player.track}>
   <TopBar />
   <aside class="side">
     <button class="brand" onclick={() => root('home')} aria-label="Yokisfy, inicio">
@@ -138,7 +135,6 @@
       {#each nav as [k, label, icon]}
         <button class="side-link" class:on={isRoot(k)} onclick={() => root(k)} title={label}>
           <Icon name={icon} size={20} /><span>{label}</span>
-          {#if k === 'downloads' && activeDownloads}<span class="badge mono">{activeDownloads}</span>{/if}
         </button>
       {/each}
     </nav>
@@ -183,7 +179,6 @@
           {:else if ui.view.name === 'liked'}<Collection kind="liked" />
           {:else if ui.view.name === 'recent'}<Collection kind="recent" />
           {:else if ui.view.name === 'playlist'}<Collection kind="playlist" id={ui.view.param} />
-          {:else if ui.view.name === 'downloads'}<Downloads />
           {:else if ui.view.name === 'settings'}<Settings />
           {:else if ui.view.name === 'stats'}<Stats />
           {:else if ui.view.name === 'party'}<Party />
@@ -201,7 +196,6 @@
     {#each nav as [k, label, icon]}
       <button class:on={isRoot(k)} onclick={() => root(k)}>
         <Icon name={icon} size={22} /><span>{label}</span>
-        {#if k === 'downloads' && activeDownloads}<span class="badge mono">{activeDownloads}</span>{/if}
       </button>
     {/each}
   </nav>

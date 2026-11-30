@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
   import { api } from '../lib/api.js'
-  import { ui, player, fmt, bestLabel, isLocal, go } from '../lib/state.svelte.js'
+  import { ui, player, fmt, bestLabel, go } from '../lib/state.svelte.js'
   import { like, trackMenu, playFromSearch } from '../lib/actions.js'
 
   let { tracks = [], numbered = false, showAlbum = true, showCover = true, extraMenu = null, limit = 0, radio = false } = $props()
@@ -25,7 +25,6 @@
 <div class="tl" class:nocover={!showCover} class:noalbum={!showAlbum} role="list">
   {#each shown as t, i (t.id + ':' + i)}
     {@const current = player.track?.id === t.id}
-    {@const dl = ui.downloads[t.id]}
     <div class="tl-row" class:current role="listitem">
       <button class="tl-main" onclick={() => play(i)} onkeydown={(e) => key(e, i)} aria-label={`Reproducir ${t.title}`}>
         <span class="tl-n">
@@ -42,7 +41,6 @@
         <span class="tl-text">
           <span class="tl-title">{t.title}</span>
           <span class="tl-artist">
-            {#if isLocal(t)}<span class="dot-ok" title="Descargada"><Icon name="check" size={11} stroke={3} /></span>{/if}
             <ArtistLinks name={t.artist} live={t.live} inline />
           </span>
         </span>
@@ -51,9 +49,7 @@
         <button class="tl-album" onclick={() => t.albumId && go('album', t.albumId)} disabled={!t.albumId}>{t.album}</button>
       {/if}
       <span class="tl-tags">
-        {#if dl && dl.state !== 'done' && dl.state !== 'error'}
-          <span class="ring" style={`--p:${dl.total ? (dl.received / dl.total) * 100 : 8}`} title="Descargando"></span>
-        {:else if bestLabel(t)}
+        {#if bestLabel(t)}
           <span class="tag">{bestLabel(t)}</span>
         {/if}
       </span>

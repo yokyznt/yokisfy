@@ -64,18 +64,12 @@ export const api = {
   likedIds: () => call('liked_ids'),
   toggleLike: (track) => call('toggle_like', { track: plain(track) }),
   recent: () => call('recent'),
-  downloads: () => call('downloads'),
-  download: (track, kind = null) => call('download', { track: plain(track), kind }),
-  deleteDownload: (id) => call('delete_download', { id }),
   importSpotify: (link) => call('import_spotify', { link }),
   lyrics: (track) => invoke('lyrics', { track: plain(track) }).catch(() => null),
-  freeVersions: (tracks) => call('free_versions', { tracks: plain(tracks) }),
-  downloadAs: (original, free, kind = null) => call('download_as', { original: plain(original), free: plain(free), kind }),
   formatSizes: (urls) => call('format_sizes', { urls }),
   snapshot: () => call('snapshot'),
   stats: (days) => call('stats', { days, offset: -new Date().getTimezoneOffset() * 60 }),
   pcSync: () => invoke('pc_sync'),
-  dataInfo: () => invoke('data_info'),
   pcLink: (code) => invoke('pc_link', { code }),
   accountLogin: (user, pass) => invoke('account_login', { user, pass }),
   accountLogout: () => invoke('account_logout'),
@@ -106,10 +100,11 @@ export function markSeek() {
 
 export async function boot() {
   await listen('player', (e) => {
-    const p = e.payload
+    const p = { ...e.payload }
+    for (const k of Object.keys(p)) if (p[k] && typeof p[k] === 'object' && JSON.stringify(p[k]) === JSON.stringify(player[k])) delete p[k]
     const now = performance.now()
     const shown = player.playing && !player.loading && player.at ? player.position + (now - player.at) / 1000 : player.position
-    const same = p.track?.id && p.track.id === player.track?.id
+    const same = e.payload.track?.id && e.payload.track.id === player.track?.id
     const back = shown - p.position
     if (same && p.playing && player.playing && back > 0 && back < 1.5 && Date.now() - seekAt > 1500) {
       Object.assign(player, p, { position: shown - back * 0.15, at: now })
@@ -117,9 +112,6 @@ export async function boot() {
   })
   await listen('queue', (e) => {
     player.queue = e.payload.tracks
-  })
-  await listen('scan', (e) => {
-    if (ui.scanning) ui.scanning = e.payload
   })
   await listen('import', (e) => {
     if (ui.importing) ui.importing = e.payload
@@ -129,11 +121,6 @@ export async function boot() {
     const was = ui.metered
     ui.metered = !!e.payload
     if (!ui.metered || was) return
-    if (ui.settings.data_saver === 'on') toast('Estás con datos: solo suena lo que ya descargaste')
-    else if (!localStorage.getItem('yk-saver-tip')) {
-      localStorage.setItem('yk-saver-tip', '1')
-      toast('Con datos móviles · «Modo sin datos» en Ajustes')
-    }
   })
   await listen('handoff-out', () => toast('Sonando en el celular'))
   await listen('handoff-in', () => toast('Sonando en la PC'))
@@ -148,24 +135,13 @@ export async function boot() {
   await listen('autoradio', (e) => {
     toast(`Radio automática: música parecida a ${e.payload}`)
   })
-  await listen('download', (e) => {
-    const p = e.payload
-    ui.downloads[p.id] = p
-    if (p.state === 'done') {
-      ui.local[p.id] = p.path
-      toast(`Descargada: ${p.title}`)
-    } else if (p.state === 'error') {
-      toast(`No se pudo descargar ${p.title}: ${p.error}`)
-    }
-  })
   const snap = await api.snapshot().catch(() => null)
   if (snap?.player) Object.assign(player, snap.player, { at: performance.now() })
   if (snap?.queue) player.queue = snap.queue.tracks
-  const [ids, pls, settings, dls] = await Promise.all([api.likedIds(), api.playlists(), api.settings(), api.downloads()])
+  const [ids, pls, settings] = await Promise.all([api.likedIds(), api.playlists(), api.settings()])
   for (const id of ids) ui.liked[id] = true
   ui.playlists = pls
   ui.settings = settings
-  for (const t of dls) ui.local[t.id] = t.localPath
   if (settings.mobile) {
     setTimeout(() => {
       api
