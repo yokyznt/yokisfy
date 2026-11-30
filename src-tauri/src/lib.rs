@@ -975,6 +975,20 @@ fn spectrum(core: C<'_>, external: bool) -> Vec<f32> {
     }
 }
 
+static STILL: std::sync::Mutex<Option<std::collections::HashMap<String, bool>>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+async fn yt_still(core: C<'_>, id: String) -> R<Option<bool>> {
+    if let Some(v) = STILL.lock().ok().and_then(|g| g.as_ref().and_then(|m| m.get(&id).copied())) {
+        return Ok(Some(v));
+    }
+    let v = yokisfy_core::sources::youtube::is_still(&core.client, &id).await;
+    if let (Some(v), Ok(mut g)) = (v, STILL.lock()) {
+        g.get_or_insert_with(std::collections::HashMap::new).insert(id, v);
+    }
+    Ok(v)
+}
+
 #[tauri::command]
 async fn palette(core: C<'_>, url: String) -> R<Vec<String>> {
     core.palette(&url).await
@@ -1483,7 +1497,7 @@ pub fn run() {
             search, album, home, stations, start_radio, play, toggle, set_playing, next, prev, seek, volume, enqueue, play_next, jump, queue_remove, shuffle, repeat,
             playlists, playlist, playlist_create, playlist_rename, playlist_delete, playlist_add, playlist_remove, liked, liked_ids, toggle_like,
             recent, settings, set_setting, server_info, pc_library,
-            import_spotify, pc_link, account_login, account_logout, party_join, radio_tracks, connect_devices, connect_switch, connect_fg, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, ext_progress, ext_ended, ext_failed
+            import_spotify, pc_link, account_login, account_logout, party_join, radio_tracks, connect_devices, connect_switch, connect_fg, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, yt_still, ext_progress, ext_ended, ext_failed
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar Yokisfy");

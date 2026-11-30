@@ -7134,3 +7134,34 @@ body:has(.fp) .top {
   object-fit: cover;
   filter: blur(40px) saturate(1.5) brightness(0.6);
 }
+
+.fx[data-side='left'].fx-lyr-on .ly-line,
+.fx[data-side='split'].fx-lyr-on .ly-line {
+  font-size: clamp(44px, 5.7vw, 128px);
+  line-height: 1.06;
+}
+
+.fx[data-side='right'].fx-lyr-on .ly-line,
+.fx[data-side='top'].fx-lyr-on .ly-line {
+  font-size: clamp(46px, 6.4vw, 140px);
+  line-height: 1.05;
+}
+
+.fx[data-side='none'].fx-lyr-on .ly-line {
+  font-size: clamp(50px, 7.6vw, 160px);
+  line-height: 1.03;
+}
+
+@media (max-width: 760px) {
+  .fx[data-side='left'].fx-lyr-on .ly-line,
+  .fx[data-side='split'].fx-lyr-on .ly-line,
+  .fx[data-side='right'].fx-lyr-on .ly-line,
+  .fx[data-side='top'].fx-lyr-on .ly-line {
+    font-size: clamp(38px, 12vw, 60px);
+    line-height: 1.04;
+  }
+  .fx[data-side='none'].fx-lyr-on .ly-line {
+    font-size: clamp(42px, 13.6vw, 68px);
+    line-height: 1.02;
+  }
+}

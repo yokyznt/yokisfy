@@ -1,10 +1,10 @@
 <script>
   import { listen } from '@tauri-apps/api/event'
   import { api } from '../lib/api.js'
-  import { player, toast, ui } from '../lib/state.svelte.js'
+  import { player, toast, ui, ytId } from '../lib/state.svelte.js'
 
   let frame = $state()
-  let vbg = $derived(ui.fullPlayer && (ui.fpMode || 'cover') === 'cover' && player.track?.source === 'youtube' && !player.loading && ui.settings.yt_video !== 'off')
+  let vbg = $derived(ui.fullPlayer && (ui.fpMode || 'cover') === 'cover' && player.track?.source === 'youtube' && !player.loading && ui.settings.yt_video !== 'off' && ui.ytStill[ytId(player.track)] === false)
   let ready = $state(false)
   let firstId = $state(null)
   let alt = 0

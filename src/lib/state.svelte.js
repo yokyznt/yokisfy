@@ -1,4 +1,5 @@
 export const ui = $state({
+  ytStill: {},
   metered: false,
   view: { name: 'home' },
   stack: [],
@@ -243,4 +244,9 @@ export function splitArtists(s) {
     .map((x) => x.trim())
     .filter(Boolean)
   return [...new Set(parts)]
+}
+
+export function ytId(t) {
+  if (t?.source !== 'youtube') return null
+  return t.formats?.find((f) => f.kind === 'yt')?.url || t.id.replace(/^yt:/, '')
 }

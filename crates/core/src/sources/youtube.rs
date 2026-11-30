@@ -282,3 +282,19 @@ pub async fn find(client: &Client, title: &str, artists: &[String], duration: f6
     }
     Ok(Some(t))
 }
+
+pub async fn is_still(client: &Client, id: &str) -> Option<bool> {
+    let get = |n: u8| {
+        let url = format!("https://i.ytimg.com/vi/{id}/{n}.jpg");
+        async move {
+            let b = client.get(&url).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()?;
+            let img = image::load_from_memory(&b).ok()?.to_luma8();
+            Some(image::imageops::resize(&img, 32, 24, image::imageops::FilterType::Triangle))
+        }
+    };
+    let (a, b, c) = tokio::join!(get(1), get(2), get(3));
+    let (a, b, c) = (a?, b?, c?);
+    let diff = |x: &image::GrayImage, y: &image::GrayImage| x.pixels().zip(y.pixels()).map(|(p, q)| (p.0[0] as i32 - q.0[0] as i32).unsigned_abs()).sum::<u32>() as f32 / (32.0 * 24.0);
+    let d = diff(&a, &b).max(diff(&b, &c)).max(diff(&a, &c));
+    Some(d < 7.0)
+}

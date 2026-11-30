@@ -65,6 +65,7 @@ export const api = {
   toggleLike: (track) => call('toggle_like', { track: plain(track) }),
   recent: () => call('recent'),
   importSpotify: (link) => call('import_spotify', { link }),
+  ytStill: (id) => invoke('yt_still', { id }).catch(() => null),
   lyrics: (track) => invoke('lyrics', { track: plain(track) }).catch(() => null),
   formatSizes: (urls) => call('format_sizes', { urls }),
   snapshot: () => call('snapshot'),

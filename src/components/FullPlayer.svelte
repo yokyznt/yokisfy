@@ -8,7 +8,7 @@
   import Volume from './Volume.svelte'
   import CoverFlow from './CoverFlow.svelte'
   import { api } from '../lib/api.js'
-  import { ui, player, fmt, go, openMenu } from '../lib/state.svelte.js'
+  import { ui, player, fmt, go, openMenu, ytId } from '../lib/state.svelte.js'
   import { like, trackMenu, outputMenu } from '../lib/actions.js'
   import { sleepItems } from '../lib/sleep.js'
   import { paletteFor } from '../lib/palette.js'
@@ -36,6 +36,13 @@
 
   let bg = $derived(ui.fpMode === 'visual' || ui.fpMode === 'black' ? ui.fpMode : 'cover')
   let t = $derived(player.track)
+  let yid = $derived(ytId(player.track))
+
+  $effect(() => {
+    const id = yid
+    if (!id || id in ui.ytStill) return
+    api.ytStill(id).then((v) => (ui.ytStill[id] = v ?? false))
+  })
   let lyrOn = $derived(!!ui.lyrics && !!t && !t.live)
   const SIDES = [
     ['left', 'Izquierda', 'back'],
@@ -150,7 +157,7 @@
 <svelte:window onkeydown={key} />
 
 {#if ui.fullPlayer && t}
-  <section class="fp fx" class:vbg={t.source === 'youtube' && bg === 'cover' && ui.settings.yt_video !== 'off'} class:immersive class:idle={idle && immersive} class:m-lyrics={lyrOn} class:m-visual={bg === 'visual'} class:fx-black={bg === 'black'} class:fx-lyr-on={lyrOn && hasLines} data-side={side} data-ls={lstyle} aria-label="Reproductor" onmousemove={wake} onpointerdown={wake} ontouchstart={wake}>
+  <section class="fp fx" class:vbg={t.source === 'youtube' && bg === 'cover' && ui.settings.yt_video !== 'off' && ui.ytStill[ytId(t)] === false} class:immersive class:idle={idle && immersive} class:m-lyrics={lyrOn} class:m-visual={bg === 'visual'} class:fx-black={bg === 'black'} class:fx-lyr-on={lyrOn && hasLines} data-side={side} data-ls={lstyle} aria-label="Reproductor" onmousemove={wake} onpointerdown={wake} ontouchstart={wake}>
     {#if bg === 'visual'}
       <Visualizer {colors} {preset} />
       {#if !lyrOn}<button class="fp-viz-hit" onclick={() => (preset = (preset + 1) % 3)} aria-label="Cambiar animación"></button>{/if}
