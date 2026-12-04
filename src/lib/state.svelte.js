@@ -93,6 +93,7 @@ export function openMenu(event, items) {
 }
 
 export const THEMES = [
+  ['nothing', 'Nothing', '#000000', '#ffffff', '#d71921'],
   ['dark', 'Negro', '#09090a', '#f4f4f3', '#f4f4f3'],
   ['light', 'Blanco', '#fafaf8', '#0b0b0c', '#0b0b0c'],
   ['amoled', 'Negro puro', '#000000', '#ffffff', '#ffffff'],
