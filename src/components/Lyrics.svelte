@@ -51,19 +51,6 @@
     return Math.min(100, ((tq - s) / Math.max(0.12, next - s)) * 100)
   }
 
-  function chars(text, p) {
-    const cs = Array.from(text)
-    const n = cs.filter((c) => c.trim()).length || 1
-    let k = 0
-    return cs.map((c) => {
-      if (!c.trim()) return [c, -1]
-      const a = (k / n) * 100
-      const b = ((k + 1) / n) * 100
-      k++
-      return [c, p >= b ? 1 : p <= a ? 0 : Math.max(0.1, Math.round(((p - a) / (b - a)) * 10) / 10), k - 1]
-    })
-  }
-
   function emph(line, wi) {
     const w = line.words[wi]
     const next = line.words[wi + 1]?.[0] ?? line.end
@@ -115,6 +102,32 @@
   }
 
   $effect(() => () => clearTimeout(freeT))
+
+  $effect(() => {
+    if (!rail) return
+    const r = rail
+    const slow = window.innerWidth < 760 || /android/i.test(navigator.userAgent)
+    let raf
+    let last = 0
+    const tick = (n) => {
+      raf = requestAnimationFrame(tick)
+      if (n - last < (slow ? 30 : 12) || document.hidden) return
+      last = n
+      const t = player.position + (player.playing && !player.loading && player.at ? (performance.now() - player.at) / 1000 : 0)
+      for (const el of r.querySelectorAll('.ly-line.on .kw')) {
+        const a = +el.dataset.s
+        const b = +el.dataset.e
+        const p = t >= b ? 1 : t <= a ? 0 : (t - a) / Math.max(0.12, b - a)
+        const v = p.toFixed(3)
+        if (el._p !== v) {
+          el._p = v
+          el.style.setProperty('--p', v)
+        }
+      }
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  })
 </script>
 
 <div class="ly" class:compact class:ly-auto={lyr?.auto} data-ls={style} class:ly-free={manual !== 0} bind:this={box} bind:clientHeight={bh} bind:clientWidth={bw} onwheel={wheel} ontouchstart={tstart} ontouchmove={tmove} ontouchend={() => (ty = null)}>
@@ -128,7 +141,7 @@
           {#each line.words as w, wi}
             {@const p = i === cur ? fill(line, wi) : i < cur ? 100 : 0}
             {#if i === cur || i === cur - 1}
-              <span class="ly-w chars" class:lit={p >= 100} class:ly-cur={i === cur && p > 0 && p < 100} style={`--e:${emph(line, wi)};--i:${wi}`}>{#each chars(w[1], p) as [c, f, k]}{#if f < 0}{c}{:else}<span class="ly-c" class:lit={f >= 1} class:ing={f > 0 && f < 1} style={`--k:${k}${f > 0 && f < 1 ? `;--f:${f}` : ''}`}>{c}</span>{/if}{/each}</span>
+              <span class="ly-w kw" class:lit={p >= 100} class:ly-cur={i === cur && p > 0 && p < 100} data-s={w[0]} data-e={line.words[wi + 1]?.[0] ?? line.end} style={`--e:${emph(line, wi)};--i:${wi}`}>{w[1]}<span class="kw-f" aria-hidden="true">{w[1]}</span></span>
             {:else}
               <span class="ly-w" class:lit={p >= 100} style={`--p:${p}%;--i:${wi}`}>{w[1]}</span>
             {/if}

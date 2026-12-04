@@ -118,6 +118,30 @@
     return () => un.then((f) => f())
   })
 
+  let netLost = -1e9
+  let waitNet = false
+
+  function resume() {
+    if (!active || !loadedId) return
+    waitNet = false
+    cmd('loadVideoById', [{ videoId: loadedId, startSeconds: Math.max(0, Math.floor(lastPos) - 1) }])
+    setTimeout(() => active && player.playing && cmd('playVideo'), 700)
+  }
+
+  $effect(() => {
+    const off = () => (netLost = performance.now())
+    const on = () => {
+      netLost = performance.now()
+      if (waitNet || (active && player.playing && lastState === 3)) setTimeout(resume, 800)
+    }
+    window.addEventListener('offline', off)
+    window.addEventListener('online', on)
+    return () => {
+      window.removeEventListener('offline', off)
+      window.removeEventListener('online', on)
+    }
+  })
+
   function onMessage(e) {
     if (!String(e.origin).includes('youtube')) return
     let d
@@ -132,11 +156,15 @@
     }
     if (d.event === 'onError') {
       if (!active) return
+      if (!navigator.onLine || performance.now() - netLost < 90000) {
+        waitNet = true
+        return
+      }
       alt += 1
       if (ids[alt]) {
         load(ids[alt])
       } else {
-        toast(`YouTube no deja reproducir «${player.track.title}» aquí; sigo con la siguiente`)
+        toast(`YouTube no deja reproducir «${player.track.title}» aquí; se pasa a la siguiente`)
         api.extFailed('YouTube no permite este video fuera de su app')
       }
       return

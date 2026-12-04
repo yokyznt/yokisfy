@@ -46,61 +46,112 @@ pub fn referer(url: &str) -> Option<&'static str> {
 }
 
 fn worker(s: Arc<Shared>, gen: u64, start: u64) {
+    let mut tries = 0u32;
+    let mut first = true;
+    loop {
+        let at = if first { start } else {
+            let g = s.inner.lock().unwrap();
+            if g.gen != gen {
+                return;
+            }
+            g.base + g.data.len() as u64
+        };
+        match fetch(&s, gen, start, at, first) {
+            Ok(true) => {
+                tries = 0;
+                first = false;
+            }
+            Ok(false) => return,
+            Err(e) => {
+                let live = s.inner.lock().unwrap().live;
+                if live || tries >= 90 {
+                    return fail(&s, gen, e);
+                }
+                tries += 1;
+                first = false;
+                for _ in 0..(tries.min(5) * 10) {
+                    if s.cancel.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            }
+        }
+    }
+}
+
+fn fetch(s: &Arc<Shared>, gen: u64, start: u64, at: u64, first: bool) -> Result<bool, String> {
     let mut req = s.client.get(&s.url);
     if let Some(r) = referer(&s.url) {
         req = req.header(reqwest::header::REFERER, r);
     }
-    if start > 0 {
-        req = req.header(reqwest::header::RANGE, format!("bytes={start}-"));
+    if at > 0 {
+        req = req.header(reqwest::header::RANGE, format!("bytes={at}-"));
     }
-    let mut resp = match req.send().and_then(|r| r.error_for_status()) {
-        Ok(r) => r,
-        Err(e) => return fail(&s, gen, e.to_string()),
-    };
+    let mut resp = req.send().and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
+    let mut skip = 0u64;
     {
         let mut g = s.inner.lock().unwrap();
         if g.gen != gen {
-            return;
+            return Ok(false);
         }
         let partial = resp.status() == reqwest::StatusCode::PARTIAL_CONTENT;
-        if start > 0 && !partial {
-            g.ranges = false;
-            g.base = 0;
-        }
-        if start == 0 {
-            g.ranges = resp.headers().get(reqwest::header::ACCEPT_RANGES).and_then(|v| v.to_str().ok()).map(|v| v.contains("bytes")).unwrap_or(false);
-            g.total = if g.live { None } else { resp.content_length() };
-        } else if partial && g.total.is_none() {
-            g.total = resp.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit('/').next()).and_then(|v| v.parse().ok());
-        }
-        if let Some(t) = g.total {
-            let need = (t.saturating_sub(g.base) as usize).min(256 * 1024 * 1024);
-            g.data.reserve(need);
+        if first {
+            if start > 0 && !partial {
+                g.ranges = false;
+                g.base = 0;
+            }
+            if start == 0 {
+                g.ranges = resp.headers().get(reqwest::header::ACCEPT_RANGES).and_then(|v| v.to_str().ok()).map(|v| v.contains("bytes")).unwrap_or(false);
+                g.total = if g.live { None } else { resp.content_length() };
+            } else if partial && g.total.is_none() {
+                g.total = resp.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit('/').next()).and_then(|v| v.parse().ok());
+            }
+            if let Some(t) = g.total {
+                let need = (t.saturating_sub(g.base) as usize).min(256 * 1024 * 1024);
+                g.data.reserve(need);
+            }
+        } else if at > 0 && !partial {
+            skip = at;
         }
     }
     let mut buf = vec![0u8; 64 * 1024];
     loop {
         if s.cancel.load(Ordering::Relaxed) {
-            return;
+            return Ok(false);
         }
-        match resp.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => {
-                let mut g = s.inner.lock().unwrap();
-                if g.gen != gen {
-                    return;
-                }
-                g.data.extend_from_slice(&buf[..n]);
-                s.cv.notify_all();
+        let n = resp.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        let mut chunk = &buf[..n];
+        if skip > 0 {
+            let k = (skip as usize).min(n);
+            skip -= k as u64;
+            chunk = &chunk[k..];
+            if chunk.is_empty() {
+                continue;
             }
-            Err(e) => return fail(&s, gen, e.to_string()),
         }
-    }
-    let mut g = s.inner.lock().unwrap();
-    if g.gen == gen {
-        g.done = true;
+        let mut g = s.inner.lock().unwrap();
+        if g.gen != gen {
+            return Ok(false);
+        }
+        g.data.extend_from_slice(chunk);
         s.cv.notify_all();
     }
+    let mut g = s.inner.lock().unwrap();
+    if g.gen != gen {
+        return Ok(false);
+    }
+    if let Some(t) = g.total {
+        if !g.live && g.base + (g.data.len() as u64) < t {
+            return Err("conexión cortada".into());
+        }
+    }
+    g.done = true;
+    s.cv.notify_all();
+    Ok(false)
 }
 
 impl HttpReader {
@@ -117,6 +168,9 @@ impl HttpReader {
             .user_agent(USER_AGENT)
             .timeout(None)
             .connect_timeout(Duration::from_secs(15))
+            .tcp_keepalive(Duration::from_secs(5))
+            .tcp_keepalive_interval(Duration::from_secs(3))
+            .tcp_keepalive_retries(4u32)
             .build()
             .map_err(io::Error::other)?;
         let shared = Arc::new(Shared {
