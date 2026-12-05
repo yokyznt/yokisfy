@@ -609,17 +609,18 @@ pub async fn radio(client: &Client, video_id: &str) -> Result<Vec<Track>> {
     Ok(out)
 }
 
-pub async fn audio_version(client: &Client, title: &str, artist: &str, dur: f64, skip: &str) -> Option<String> {
+pub async fn audio_version(client: &Client, title: &str, artist: &str, dur: f64, skip: &str) -> Option<(String, f64)> {
     let first = artist.split(',').next().unwrap_or(artist).trim();
     let (s, _, _) = search(client, &format!("{title} {first}")).await.ok()?;
     let nt = norm(title);
     let nf = norm(first);
     s.into_iter()
-        .filter(|t| t.source == "youtube" && t.duration > 0.0 && (t.duration - dur).abs() <= 3.0)
+        .filter(|t| t.source == "youtube" && t.duration > 0.0 && t.duration <= dur - 2.5 && t.duration >= dur - 90.0)
         .filter(|t| {
             let tt = norm(&t.title);
             (tt == nt || tt.starts_with(&nt) || nt.starts_with(&tt)) && norm(&t.artist).contains(&nf)
         })
-        .filter_map(|t| t.formats.iter().find(|f| f.kind == "yt").map(|f| f.url.clone()))
-        .find(|v| v != skip)
+        .filter_map(|t| t.formats.iter().find(|f| f.kind == "yt").map(|f| (f.url.clone(), t.duration)))
+        .filter(|v| v.0 != skip)
+        .max_by(|a, b| a.1.total_cmp(&b.1))
 }

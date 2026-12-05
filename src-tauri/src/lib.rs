@@ -976,7 +976,7 @@ fn spectrum(core: C<'_>, external: bool) -> Vec<f32> {
 }
 
 #[tauri::command]
-async fn audio_version(core: C<'_>, track: Track, dur: f64) -> R<Option<String>> {
+async fn audio_version(core: C<'_>, track: Track, dur: f64) -> R<Option<(String, f64)>> {
     let skip = track.formats.iter().find(|f| f.kind == "yt").map(|f| f.url.clone()).unwrap_or_default();
     Ok(yokisfy_core::sources::ytmusic::audio_version(&core.client, &track.title, &track.artist, dur, &skip).await)
 }

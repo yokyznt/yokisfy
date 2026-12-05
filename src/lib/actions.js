@@ -93,16 +93,17 @@ export function setKaraoke(on) {
 const introTried = {}
 
 export function checkIntro(tr, lyr) {
-  if (!tr || tr.source !== 'youtube' || !lyr?.ldur || !player.duration || player.track?.id !== tr.id || ui.ytSwap[tr.id] || introTried[tr.id]) return
-  const d = player.duration - lyr.ldur
-  if (d < 2.5 || d > 90) return
+  if (!tr || tr.source !== 'youtube' || !lyr || !player.duration || player.track?.id !== tr.id || ui.ytSwap[tr.id] || introTried[tr.id]) return
   introTried[tr.id] = true
-  api.audioVersion(tr, lyr.ldur).then((vid) => {
+  const vdur = player.duration
+  api.audioVersion(tr, vdur).then((r) => {
     if (player.track?.id !== tr.id) return
-    if (vid) {
-      ui.ytSwap[tr.id] = { vid, at: Math.max(0, livePos() - d) }
-      toast('Se cambió a la versión sin intro para que la letra vaya al tiempo')
-    } else ui.lyrShift[tr.id] = { auto: d, man: ui.lyrShift[tr.id]?.man || 0 }
+    if (r && r[0]) {
+      const d = vdur - r[1]
+      ui.ytSwap[tr.id] = { vid: r[0], dur: r[1], at: Math.max(0, livePos() - d) }
+      player.duration = r[1]
+      toast('Se puso la versión sin intro para que la letra vaya al tiempo')
+    } else if (lyr.ldur && vdur - lyr.ldur >= 2.5 && vdur - lyr.ldur <= 90) ui.lyrShift[tr.id] = { auto: vdur - lyr.ldur, man: ui.lyrShift[tr.id]?.man || 0 }
   })
 }
 

@@ -31,16 +31,19 @@
   let dOk = $derived(!!(t?.duration || player.duration))
   let late = $state(null)
 
+  let nsw = $derived(tid ? ui.ytSwap[tid] : null)
+
   $effect(() => {
     const id = tid
-    lyr = null
+    const sw = nsw
+    if (!sw) lyr = null
     if (!id) return
     if (!dOk && late !== id) {
       const w = setTimeout(() => (late = id), 3000)
       return () => clearTimeout(w)
     }
     let alive = true
-    api.lyrics(untrack(() => ({ ...$state.snapshot(player.track), duration: player.track.duration || player.duration || 0 }))).then((l) => alive && (lyr = l?.lines?.length ? l : null))
+    api.lyrics(untrack(() => ({ ...$state.snapshot(player.track), duration: sw?.dur || player.track.duration || player.duration || 0 }))).then((l) => alive && (lyr = l?.lines?.length ? l : null))
     return () => (alive = false)
   })
 

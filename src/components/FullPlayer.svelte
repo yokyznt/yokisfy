@@ -99,21 +99,23 @@
   }
 
   $effect(() => {
-    if (!lyrOn || !t || lyrFor === t.id) return
+    const sw = t ? ui.ytSwap[t.id] : null
+    const key = t ? t.id + (sw ? ':s' : '') : null
+    if (!lyrOn || !t || lyrFor === key) return
     const id = t.id
-    const dur = t.duration || (player.track?.id === id ? player.duration : 0)
+    const dur = sw?.dur || t.duration || (player.track?.id === id ? player.duration : 0)
     if (!dur && durWait !== id) {
       const w = setTimeout(() => (durWait = id), 3000)
       return () => clearTimeout(w)
     }
-    lyrFor = id
-    lyr = 'loading'
+    lyrFor = key
+    if (!sw) lyr = 'loading'
     api.lyrics({ ...$state.snapshot(t), duration: dur || 0 }).then(
       (l) => {
-        if (lyrFor === id) lyr = l
+        if (lyrFor === key) lyr = l
       },
       () => {
-        if (lyrFor === id) lyr = null
+        if (lyrFor === key && !sw) lyr = null
       }
     )
   })
