@@ -86,6 +86,35 @@
   let hasLines = $derived(!!lyr && lyr !== 'loading' && !lyr.instrumental && !!lyr.lines?.length)
 
   let durWait = $state(null)
+  let slide = { x: 0, y: 0, ok: false, on: false }
+  let seekEl = $state()
+
+  $effect(() => {
+    const ts = (e) => {
+      const p = e.touches[0]
+      const r = seekEl?.getBoundingClientRect()
+      slide = { x: p.clientX, y: p.clientY, ok: false, on: !!r && p.clientX >= r.left && p.clientX <= r.right && p.clientY >= r.top - 10 && p.clientY <= r.bottom + 10 }
+    }
+    const tm = (e) => {
+      const p = e.touches[0]
+      const dx = Math.abs(p.clientX - slide.x)
+      if (slide.on && !slide.ok && dx > 12 && dx > Math.abs(p.clientY - slide.y) * 1.5) slide.ok = true
+    }
+    const pd = (e) => {
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen') slide = { x: 0, y: 0, ok: true, on: true }
+    }
+    window.addEventListener('touchstart', ts, { capture: true, passive: true })
+    window.addEventListener('touchmove', tm, { capture: true, passive: true })
+    const kd = () => (slide.ok = true)
+    window.addEventListener('pointerdown', pd, true)
+    window.addEventListener('keydown', kd, true)
+    return () => {
+      window.removeEventListener('keydown', kd, true)
+      window.removeEventListener('touchstart', ts, true)
+      window.removeEventListener('touchmove', tm, true)
+      window.removeEventListener('pointerdown', pd, true)
+    }
+  })
   $effect(() => {
     if (hasLines && player.duration) checkIntro(t, lyr)
   })
@@ -246,7 +275,7 @@
           <span><ArtistLinks name={t.artist} live={t.live} inline /></span>
         </div>
       {/if}
-      {#if t.live}<span class="live-pill mono"><i></i>EN VIVO · {fmt(pos)}</span>{:else}<span class="seek-box big"><DotWave p={pct / 100} seed={t.id} rows={7} dot={4} gap={3} /><input type="range" class="range big" min="0" max={player.duration || 1} step="0.1" value={pos} style={`--p:${pct}%`} oninput={(e) => (drag = Number(e.currentTarget.value))} onchange={(e) => { const v = Number(e.currentTarget.value); player.position = v; player.at = performance.now(); drag = null; api.seek(v) }} aria-label="Posición" /></span>
+      {#if t.live}<span class="live-pill mono"><i></i>EN VIVO · {fmt(pos)}</span>{:else}<span class="seek-box big" bind:this={seekEl}><DotWave p={pct / 100} seed={t.id} rows={7} dot={4} gap={3} /><input type="range" class="range big" min="0" max={player.duration || 1} step="0.1" value={pos} style={`--p:${pct}%`} oninput={(e) => { if (!slide.ok) { e.currentTarget.value = pos; return } drag = Number(e.currentTarget.value) }} onchange={(e) => { if (!slide.ok) { e.currentTarget.value = pos; drag = null; return } const v = Number(e.currentTarget.value); player.position = v; player.at = performance.now(); drag = null; api.seek(v) }} aria-label="Posición" /></span>
       <div class="fp-times mono"><span>{fmt(pos)}</span><span>{fmt(player.duration)}</span></div>{/if}
       <div class="fp-controls">
         <button class="icon-btn" class:active={player.shuffle} onclick={() => { player.shuffle = !player.shuffle; api.shuffle(player.shuffle) }} aria-label="Aleatorio"><Icon name="shuffle" size={24} /></button>
