@@ -1,4 +1,5 @@
 <script>
+  import DotWave from './DotWave.svelte'
   import ArtistLinks from './ArtistLinks.svelte'
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
@@ -106,6 +107,7 @@
 
 <footer class="pb" class:empty={!t}>
   <div class="pb-progress-mobile" style={`--p:${pct}%`} aria-hidden="true"></div>
+  {#if t && !t.live}<div class="pb-wave-m" aria-hidden="true"><DotWave p={pct / 100} seed={t.id} rows={2} dot={3} gap={2} /></div>{/if}
   {#if player.device && t}<button class="pb-device" onclick={outputMenu}><Icon name="output" size={13} /> Sonando en {player.device}</button>{/if}
   <div class="pb-left">
     {#if t}
@@ -141,7 +143,10 @@
         <span class="live-pill mono"><i></i>EN VIVO · {fmt(pos)}</span>
       {:else}
         <span class="mono time">{fmt(pos)}</span>
-        <input type="range" class="range" min="0" max={player.duration || 1} step="0.1" value={pos} style={`--p:${pct}%`} oninput={seekInput} onchange={seekCommit} disabled={!t} aria-label="Posición" />
+        <span class="seek-box">
+          <DotWave p={pct / 100} seed={t?.id} rows={4} dot={3} gap={2} />
+          <input type="range" class="range" min="0" max={player.duration || 1} step="0.1" value={pos} style={`--p:${pct}%`} oninput={seekInput} onchange={seekCommit} disabled={!t} aria-label="Posición" />
+        </span>
         <span class="mono time">{fmt(player.duration)}</span>
       {/if}
     </div>

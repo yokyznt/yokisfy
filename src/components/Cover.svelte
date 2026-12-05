@@ -8,7 +8,7 @@
   })
 </script>
 
-<span class="cover" style={`--s:${typeof size === 'number' ? size + 'px' : size};--r:${radius}px`}>
+<span class="cover" style={`--s:${typeof size === 'number' ? size + 'px' : size};--r:${radius}px;--hs:${typeof size === 'number' ? (size >= 160 ? 6 : size >= 64 ? 4 : 3) : 5}px`}>
   {#if src && !failed}
     <img {src} {alt} loading="lazy" decoding="async" onerror={() => (failed = true)} draggable="false" />
   {:else}

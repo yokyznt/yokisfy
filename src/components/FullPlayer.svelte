@@ -1,4 +1,5 @@
 <script>
+  import DotWave from './DotWave.svelte'
   import ArtistLinks from './ArtistLinks.svelte'
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
@@ -216,7 +217,7 @@
           <span><ArtistLinks name={t.artist} live={t.live} inline /></span>
         </div>
       {/if}
-      {#if t.live}<span class="live-pill mono"><i></i>EN VIVO · {fmt(pos)}</span>{:else}<input type="range" class="range big" min="0" max={player.duration || 1} step="0.1" value={pos} style={`--p:${pct}%`} oninput={(e) => (drag = Number(e.currentTarget.value))} onchange={(e) => { const v = Number(e.currentTarget.value); player.position = v; player.at = performance.now(); drag = null; api.seek(v) }} aria-label="Posición" />
+      {#if t.live}<span class="live-pill mono"><i></i>EN VIVO · {fmt(pos)}</span>{:else}<span class="seek-box big"><DotWave p={pct / 100} seed={t.id} rows={7} dot={4} gap={3} /><input type="range" class="range big" min="0" max={player.duration || 1} step="0.1" value={pos} style={`--p:${pct}%`} oninput={(e) => (drag = Number(e.currentTarget.value))} onchange={(e) => { const v = Number(e.currentTarget.value); player.position = v; player.at = performance.now(); drag = null; api.seek(v) }} aria-label="Posición" /></span>
       <div class="fp-times mono"><span>{fmt(pos)}</span><span>{fmt(player.duration)}</span></div>{/if}
       <div class="fp-controls">
         <button class="icon-btn" class:active={player.shuffle} onclick={() => { player.shuffle = !player.shuffle; api.shuffle(player.shuffle) }} aria-label="Aleatorio"><Icon name="shuffle" size={24} /></button>
