@@ -8268,3 +8268,19 @@ html:not([data-theme='nothing']) .seek-box {
     animation: none;
   }
 }
+
+[data-theme='nothing'] .melt-bg .melt-c {
+  -webkit-mask: none;
+  mask: none;
+  filter: grayscale(1) contrast(1.12);
+  opacity: 1;
+}
+
+.fx-art .cover {
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme='nothing'] .fx-art .cover {
+  --hs: 6px;
+  box-shadow: none;
+}

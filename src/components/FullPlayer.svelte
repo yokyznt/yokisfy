@@ -175,7 +175,7 @@
     <div class="fx-stage">
       {#if lyrOn ? hasLines && side !== 'none' : bg !== 'visual'}
         <div class="fx-art" class:fx-art-corner={lyrOn && hasLines && side === 'right'}>
-          <MeltCover src={t.cover} size={lyrOn && hasLines ? ART[side] : 'min(80vw, 50vh)'} radius={side === 'top' && lyrOn ? 12 : 16} />
+          <Cover src={t.cover} size={lyrOn && hasLines ? ART[side] : 'min(80vw, 50vh)'} radius={side === 'top' && lyrOn ? 12 : 16} />
           {#if lyrOn && hasLines}
             {#key t.id}
               <div class="fx-art-meta">

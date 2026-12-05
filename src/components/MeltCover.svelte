@@ -17,9 +17,42 @@ float h(float x){return fract(sin(x*127.1)*43758.5453);}
 float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h(i),h(i+1.),f);}
 float pp(float y){return 1.-abs(1.-mod(y,2.));}
 float boxa(vec2 uv){vec2 q=abs(uv-.5)-.5+rad;float b=length(max(q,0.))+min(max(q.x,q.y),0.)-rad;return (1.-smoothstep(-.004,.002,b))*step(0.,uv.x)*step(uv.x,1.);}
+float dr(float x,float s){return .45*n1(x*2.6+s)+.4*pow(n1(x*6.3+s*1.3),2.)+.3*pow(n1(x*13.+s*2.1),4.);}
+vec3 wax(float x,float v,float tt,float off,out float w){
+  float ph=fract(tt+off);
+  w=1.-abs(1.-2.*ph);
+  float sd=floor(tt+off)*3.71+off*17.;
+  float k=.85*(1.+lo*.35+bt*.1);
+  float f=.3+.7*v;
+  float d0=dr(x,sd);
+  float D=d0*ph*k*f;
+  float e=.006;
+  float gx=(dr(x+e,sd)-dr(x-e,sd))/(2.*e)*ph*k*f;
+  float gy=d0*ph*k*.7;
+  vec2 uv=vec2(pp(x),pp(v-D));
+  vec3 c=texture2D(tex,uv).rgb;
+  vec3 n=normalize(vec3(-gx*.55,gy*.9,1.));
+  vec3 L=normalize(vec3(-.45,.65,1.));
+  float df=.82+.28*dot(n,L);
+  float sp=pow(max(dot(reflect(-L,n),vec3(0.,0.,1.)),0.),28.);
+  float rim=smoothstep(.0,.9,abs(gx)*.35);
+  c=c*df*(1.-rim*.18)+vec3(1.)*sp*(.42+lo*.2);
+  return c;
+}
 void main(){
   float x=gl_FragCoord.x/r.x;
   float v=(r.y-gl_FragCoord.y)/(bg>.5?r.y:r.x);
+  if(bg>.5){
+    float tt=t*.045*(on>.5?1.:0.);
+    float xw=x+sin(v*3.1+t*.35)*.012*on+sin(v*7.-t*.5)*.005*on;
+    float w1;float w2;
+    vec3 c1=wax(xw,v,tt,0.,w1);
+    vec3 c2=wax(xw,v,tt,.5,w2);
+    vec3 col=(c1*w1+c2*w2)/max(w1+w2,1e-4);
+    col=mix(vec3(dot(col,vec3(.333))),col,1.25)*(.7+lo*.1);
+    gl_FragColor=vec4(col,1.);
+    return;
+  }
   float wob=(sin(v*9.+t*1.6+x*5.)*.010+sin(v*23.-t*2.7)*.004)*on;
   float xx=x+wob*(1.+lo);
   float D=(.22+.6*n1(xx*8.)+.45*pow(n1(xx*21.+4.),3.)+.22*pow(n1(xx*47.+9.),6.))*(1.+bt*.15+lo*.25)*on;
@@ -134,7 +167,7 @@ void main(){
     const mobile = window.innerWidth < 760 || /android/i.test(navigator.userAgent)
     let lastDraw = 0
     const fit = () => {
-      const k = bg ? (mobile ? 0.22 : 0.32) : mobile ? Math.min(window.devicePixelRatio || 1, 1.25) : Math.min(window.devicePixelRatio || 1, 2)
+      const k = bg ? (mobile ? 0.3 : 0.45) : mobile ? Math.min(window.devicePixelRatio || 1, 1.25) : Math.min(window.devicePixelRatio || 1, 2)
       canvas.width = Math.max(2, Math.round(canvas.clientWidth * k))
       canvas.height = Math.max(2, Math.round(canvas.clientHeight * k))
     }
