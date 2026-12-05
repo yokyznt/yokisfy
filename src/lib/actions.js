@@ -69,6 +69,27 @@ export async function startRadio(t) {
   }
 }
 
+export function eqConfig() {
+  try {
+    return { enabled: false, gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], preamp: 0, karaoke: false, kamt: 0.9, ...JSON.parse(ui.settings.eq || '{}') }
+  } catch {
+    return { enabled: false, gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], preamp: 0, karaoke: false, kamt: 0.9 }
+  }
+}
+
+export function saveEq(cfg) {
+  const v = JSON.stringify(cfg)
+  ui.settings.eq = v
+  api.setSetting('eq', v)
+  document.querySelector('.yt iframe')?.contentWindow?.postMessage(JSON.stringify({ ykEq: cfg }), '*')
+}
+
+export function setKaraoke(on) {
+  saveEq({ ...eqConfig(), karaoke: on })
+  if (on) ui.lyrics = true
+  toast(on ? 'Karaoke: se quita la voz y la letra va al ritmo' : 'Karaoke apagado')
+}
+
 export function trackMenu(event, t, extra = []) {
   const items = [
     !t.live ? { label: 'Iniciar radio', icon: 'radio', action: () => startRadio(t) } : null,

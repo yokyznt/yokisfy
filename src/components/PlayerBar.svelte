@@ -5,7 +5,7 @@
   import Cover from './Cover.svelte'
   import Volume from './Volume.svelte'
   import { api } from '../lib/api.js'
-  import { ui, player, fmt, go, sourceName, isLocal } from '../lib/state.svelte.js'
+  import { ui, player, fmt, go, sourceName, isLocal, livePos } from '../lib/state.svelte.js'
   import { like, trackMenu, outputMenu } from '../lib/actions.js'
   import { sleepItems } from '../lib/sleep.js'
   import { openMenu } from '../lib/state.svelte.js'
@@ -50,8 +50,7 @@
 
   let pos = $derived.by(() => {
     if (drag !== null) return drag
-    let p = player.position
-    if (player.playing && !player.loading && player.at) p += (now - player.at) / 1000
+    const p = livePos(now)
     return player.duration ? Math.min(p, player.duration) : p
   })
   let pct = $derived(player.duration ? (pos / player.duration) * 100 : 0)

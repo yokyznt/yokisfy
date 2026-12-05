@@ -1,7 +1,7 @@
 <script>
   import { listen } from '@tauri-apps/api/event'
   import { api } from '../lib/api.js'
-  import { player, toast, ui, ytId } from '../lib/state.svelte.js'
+  import { player, toast, ui, ytId, clock } from '../lib/state.svelte.js'
 
   let frame = $state()
   let vbg = $derived(ui.fullPlayer && (ui.fpMode || 'cover') === 'cover' && player.track?.source === 'youtube' && !player.loading && ui.settings.yt_video !== 'off' && ui.ytStill[ytId(player.track)] === false)
@@ -76,7 +76,11 @@
     }, 60)
   }
 
+  let ytDur = 0
+
   function load(id) {
+    ytDur = 0
+    clock.id = null
     loadedId = id
     lastPos = 0
     lastState = -1
@@ -165,6 +169,7 @@
     } catch {
       return
     }
+    if (d.info && d.info.duration > 0 && (d.info.videoData?.video_id ? d.info.videoData.video_id === loadedId : true)) ytDur = d.info.duration
     if (d.event === 'onReady' || d.event === 'initialDelivery') {
       if (!ready) ready = true
       return
@@ -186,6 +191,7 @@
     }
     if (d.event !== 'infoDelivery' || !d.info || !active) return
     const i = d.info
+    if (typeof i.playerState === 'number') clock.run = i.playerState === 1
     if (typeof i.playerState === 'number' && i.playerState !== lastState) {
       lastState = i.playerState
       if (i.playerState === 0) api.extEnded()
@@ -203,14 +209,19 @@
       if (startAt && i.currentTime >= startAt - 3) startAt = 0
       if (i.currentTime < 0.5 && lastPos > 2 && loadedId === lastVid) return
       lastPos = i.currentTime
+      clock.t = Math.max(0, i.currentTime)
+      clock.at = performance.now()
+      clock.id = player.track?.id ?? null
       lastVid = loadedId
       const cf = Number(ui.settings.crossfade ?? 5)
-      const left = (i.duration || 0) - i.currentTime
-      if (cf > 0 && i.duration > cf * 3 && left < cf && !fadeT) cmd('setVolume', [vol(Math.max(0, Math.sin((Math.max(0, left) / cf) * (Math.PI / 2))))])
+      const dur = i.duration > 0 ? i.duration : ytDur
+      const left = (dur || 0) - i.currentTime
+      if (cf > 0 && dur > cf * 3 && left < cf && !fadeT) cmd('setVolume', [vol(Math.max(0, Math.sin((Math.max(0, left) / cf) * (Math.PI / 2))))])
       const now = performance.now()
       if (now - lastSent > 900) {
         lastSent = now
-        api.extProgress(Math.max(0, i.currentTime), Math.max(0, i.duration || 0))
+        api.extProgress(Math.max(0, i.currentTime), Math.max(0, dur || 0))
+        if (dur > 0 && !player.duration) player.duration = dur
       }
     }
   }

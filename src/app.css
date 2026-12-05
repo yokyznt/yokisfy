@@ -8284,3 +8284,34 @@ html:not([data-theme='nothing']) .seek-box {
   --hs: 6px;
   box-shadow: none;
 }
+
+.kar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.kar-chip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d71921;
+  animation: nt-blink 1.2s steps(2, jump-none) infinite;
+}
+
+.fx.fx-kar .ly-line.next {
+  opacity: 0.85;
+  filter: none;
+  transform: scale(0.97);
+}
+
+.fx.fx-kar .ly-line.next .ly-w {
+  color: rgba(255, 255, 255, 0.55);
+}

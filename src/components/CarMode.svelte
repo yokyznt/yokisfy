@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
   import { api } from '../lib/api.js'
-  import { ui, player, fmt, toast } from '../lib/state.svelte.js'
+  import { ui, player, fmt, toast, livePos } from '../lib/state.svelte.js'
   import { like } from '../lib/actions.js'
   import { runVoice } from '../lib/voice.js'
   import { listen } from '@tauri-apps/api/event'
@@ -53,8 +53,7 @@
   let clock = $derived(new Date(now).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }))
   let pct = $derived.by(() => {
     now
-    let p = player.position
-    if (player.playing && !player.loading && player.at) p += (performance.now() - player.at) / 1000
+    const p = livePos()
     return player.duration ? Math.min(100, (p / player.duration) * 100) : 0
   })
 

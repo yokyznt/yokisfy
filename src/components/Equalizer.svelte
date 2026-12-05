@@ -18,14 +18,14 @@
     ['Noche', [-3, -2.5, -1, 0, 1, 1, 0.5, -1, -2.5, -3.5], -2]
   ]
 
-  let cfg = $state({ enabled: false, gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], preamp: 0, karaoke: false })
+  let cfg = $state({ enabled: false, gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], preamp: 0, karaoke: false, kamt: 0.9 })
   let timer
 
   $effect(() => {
     if (!ui.eqOpen) return
     try {
       const s = JSON.parse(ui.settings.eq || '{}')
-      cfg = { enabled: !!s.enabled, gains: s.gains?.length === 10 ? [...s.gains] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], preamp: s.preamp || 0, karaoke: !!s.karaoke }
+      cfg = { enabled: !!s.enabled, gains: s.gains?.length === 10 ? [...s.gains] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], preamp: s.preamp || 0, karaoke: !!s.karaoke, kamt: typeof s.kamt === 'number' ? s.kamt : 0.9 }
     } catch {}
   })
 
@@ -97,8 +97,15 @@
     </label>
     <p class="eq-hint">Sube el volumen sin que truene: un limitador suave evita que se sature.</p>
     <div class="set-row">
-      <span class="set-name">Modo karaoke · le quita la voz a la canción</span>
-      <button class="switch" role="switch" aria-checked={cfg.karaoke} aria-label="Modo karaoke" onclick={() => { cfg.karaoke = !cfg.karaoke; save() }}><i></i></button>
+      <span class="set-name">Modo karaoke · le quita la voz a la canción y deja graves, batería y coros abiertos</span>
+      <button class="switch" role="switch" aria-checked={cfg.karaoke} aria-label="Modo karaoke" onclick={() => { cfg.karaoke = !cfg.karaoke; if (cfg.karaoke) ui.lyrics = true; save() }}><i></i></button>
     </div>
+    {#if cfg.karaoke}
+      <label class="eq-pre">
+        <span>Voz que se quita <b class="mono">{Math.round(cfg.kamt * 100)}%</b></span>
+        <input type="range" class="range" min="0.5" max="1" step="0.05" value={cfg.kamt} style={`--p:${((cfg.kamt - 0.5) / 0.5) * 100}%`} oninput={(e) => { cfg.kamt = Number(e.currentTarget.value); save() }} />
+      </label>
+      <p class="eq-hint">Al 100% se quita toda la voz del centro; más abajo queda una voz guía tenue para no perderse.</p>
+    {/if}
   </div>
 {/if}

@@ -9,8 +9,8 @@
   import Volume from './Volume.svelte'
   import CoverFlow from './CoverFlow.svelte'
   import { api } from '../lib/api.js'
-  import { ui, player, fmt, go, openMenu, ytId } from '../lib/state.svelte.js'
-  import { like, trackMenu, outputMenu } from '../lib/actions.js'
+  import { ui, player, fmt, go, openMenu, ytId, livePos } from '../lib/state.svelte.js'
+  import { like, trackMenu, outputMenu, eqConfig, setKaraoke } from '../lib/actions.js'
   import { sleepItems } from '../lib/sleep.js'
   import { paletteFor } from '../lib/palette.js'
 
@@ -55,7 +55,8 @@
   const ART = { left: 'min(28vw, 48vh)', split: 'min(28vw, 48vh)', right: 'min(22vw, 26vh)', top: 'min(15vh, 130px)' }
   let side = $derived(SIDES.some((x) => x[0] === ui.fpSide) ? ui.fpSide : 'left')
   let sideInfo = $derived(SIDES.find((x) => x[0] === side))
-  let lstyle = $derived(STYLES.some((s) => s[0] === ui.lyrStyle) ? ui.lyrStyle : 'glow')
+  let kar = $derived(ui.settings.eq ? eqConfig().karaoke : false)
+  let lstyle = $derived(kar ? 'karaoke' : STYLES.some((s) => s[0] === ui.lyrStyle) ? ui.lyrStyle : 'glow')
   let immersive = $derived(lyrOn || bg !== 'cover')
 
   $effect(() => {
@@ -73,8 +74,7 @@
 
   let pos = $derived.by(() => {
     if (drag !== null) return drag
-    let p = player.position
-    if (player.playing && !player.loading && player.at) p += (now - player.at) / 1000
+    const p = livePos(now)
     return player.duration ? Math.min(p, player.duration) : p
   })
   let pct = $derived(player.duration ? (pos / player.duration) * 100 : 0)
@@ -83,12 +83,19 @@
   let lyrFor = $state(null)
   let hasLines = $derived(!!lyr && lyr !== 'loading' && !lyr.instrumental && !!lyr.lines?.length)
 
+  let durWait = $state(null)
+
   $effect(() => {
     if (!lyrOn || !t || lyrFor === t.id) return
     const id = t.id
+    const dur = t.duration || (player.track?.id === id ? player.duration : 0)
+    if (!dur && durWait !== id) {
+      const w = setTimeout(() => (durWait = id), 3000)
+      return () => clearTimeout(w)
+    }
     lyrFor = id
     lyr = 'loading'
-    api.lyrics(t).then(
+    api.lyrics({ ...$state.snapshot(t), duration: dur || 0 }).then(
       (l) => {
         if (lyrFor === id) lyr = l
       },
@@ -158,7 +165,7 @@
 <svelte:window onkeydown={key} />
 
 {#if ui.fullPlayer && t}
-  <section class="fp fx" class:vbg={t.source === 'youtube' && bg === 'cover' && ui.settings.yt_video !== 'off' && ui.ytStill[ytId(t)] === false} class:immersive class:idle={idle && immersive} class:m-lyrics={lyrOn} class:m-visual={bg === 'visual'} class:fx-black={bg === 'black'} class:fx-lyr-on={lyrOn && hasLines} data-side={side} data-ls={lstyle} aria-label="Reproductor" onmousemove={wake} onpointerdown={wake} ontouchstart={wake}>
+  <section class="fp fx" class:vbg={t.source === 'youtube' && bg === 'cover' && ui.settings.yt_video !== 'off' && ui.ytStill[ytId(t)] === false} class:immersive class:idle={idle && immersive} class:m-lyrics={lyrOn} class:m-visual={bg === 'visual'} class:fx-black={bg === 'black'} class:fx-lyr-on={lyrOn && hasLines} class:fx-kar={kar} data-side={side} data-ls={lstyle} aria-label="Reproductor" onmousemove={wake} onpointerdown={wake} ontouchstart={wake}>
     {#if bg === 'visual'}
       <Visualizer {colors} {preset} />
       {#if !lyrOn}<button class="fp-viz-hit" onclick={() => (preset = (preset + 1) % 3)} aria-label="Cambiar animación"></button>{/if}
@@ -168,7 +175,7 @@
 
     <header class="fp-head fp-chrome">
       <button class="icon-btn" onclick={() => (ui.fullPlayer = false)} aria-label="Cerrar"><Icon name="down" size={26} /></button>
-      <span class="label">{t.album}</span>
+      {#if kar}<button class="label kar-chip" onclick={() => setKaraoke(false)} title="Quitar karaoke"><i></i>Karaoke</button>{:else}<span class="label">{t.album}</span>{/if}
       <button class="icon-btn" onclick={moreMenu} aria-label="Más opciones"><Icon name="more" size={22} /></button>
     </header>
 
@@ -232,6 +239,7 @@
       <div class="fp-foot fx-foot">
         {#if immersive}<button class="icon-btn like" class:on={ui.liked[t.id]} onclick={() => like(t)} aria-label="Me gusta"><Icon name={ui.liked[t.id] ? 'heartFill' : 'heart'} size={24} /></button>{/if}
         {#if !t.live}<button class="icon-btn" class:active={lyrOn} onclick={toggleLyrics} aria-label="Letra" title="Letra"><Icon name="lyrics" size={24} /></button>{/if}
+        {#if !t.live}<button class="icon-btn" class:active={kar} onclick={() => setKaraoke(!kar)} aria-label="Karaoke" title="Karaoke"><Icon name="mic" size={24} /></button>{/if}
         <button class="icon-btn" class:active={ui.eqOpen} onclick={() => (ui.eqOpen = !ui.eqOpen)} aria-label="Ecualizador" title="Ecualizador"><Icon name="eq" size={24} /></button>
         <button class="icon-btn" onclick={outputMenu} aria-label="Salida de audio" title="Salida de audio"><Icon name="output" size={24} /></button>
         <button class="icon-btn" onclick={() => { ui.fullPlayer = false; ui.queueOpen = true }} aria-label="Cola" title="Cola"><Icon name="queue" size={24} /></button>

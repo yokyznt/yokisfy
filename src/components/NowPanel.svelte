@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte'
   import Cover from './Cover.svelte'
   import { api } from '../lib/api.js'
-  import { ui, player, go } from '../lib/state.svelte.js'
+  import { ui, player, go, livePos } from '../lib/state.svelte.js'
   import { like } from '../lib/actions.js'
   import Lyrics from './Lyrics.svelte'
   import { paletteFor } from '../lib/palette.js'
@@ -23,13 +23,19 @@
   })
 
   let tid = $derived(t && !t.live ? t.id : null)
+  let dOk = $derived(!!(t?.duration || player.duration))
+  let late = $state(null)
 
   $effect(() => {
     const id = tid
     lyr = null
     if (!id) return
+    if (!dOk && late !== id) {
+      const w = setTimeout(() => (late = id), 3000)
+      return () => clearTimeout(w)
+    }
     let alive = true
-    api.lyrics(untrack(() => player.track)).then((l) => alive && (lyr = l?.lines?.length ? l : null))
+    api.lyrics(untrack(() => ({ ...$state.snapshot(player.track), duration: player.track.duration || player.duration || 0 }))).then((l) => alive && (lyr = l?.lines?.length ? l : null))
     return () => (alive = false)
   })
 
@@ -41,8 +47,7 @@
       raf = requestAnimationFrame(tick)
       if (ts - last < 50) return
       last = ts
-      let p = player.position
-      if (player.at) p += (performance.now() - player.at) / 1000
+      const p = livePos()
       now = p
     }
     raf = requestAnimationFrame(tick)

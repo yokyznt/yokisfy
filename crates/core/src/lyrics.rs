@@ -22,6 +22,8 @@ pub struct Lyrics {
     pub instrumental: bool,
     #[serde(default)]
     pub auto: bool,
+    #[serde(default)]
+    pub dur: f64,
 }
 
 fn unquote(v: &str) -> String {
@@ -235,6 +237,7 @@ fn parse(v: &Value) -> Lyrics {
         plain: v["plainLyrics"].as_str().filter(|s| !s.trim().is_empty()).map(String::from),
         instrumental: v["instrumental"].as_bool().unwrap_or(false),
         auto,
+        dur: total,
     }
 }
 
@@ -267,10 +270,29 @@ pub fn store(dir: &std::path::Path, t: &Track, l: &Lyrics) {
 }
 
 pub async fn find_cached(client: &Client, dir: &std::path::Path, t: &Track) -> Result<Option<Lyrics>> {
-    if let Some(l) = cached(dir, t) {
-        return Ok(Some(l));
+    let old = cached(dir, t);
+    if let Some(l) = &old {
+        let off = t.duration > 0.0 && !l.synced.is_empty() && !l.auto && (l.dur <= 0.0 || (l.dur - t.duration).abs() > 4.0);
+        if !off {
+            return Ok(old);
+        }
     }
-    let r = find(client, t).await?;
+    let r = match find(client, t).await {
+        Ok(Some(mut l)) => {
+            if t.duration > 0.0 {
+                l.dur = t.duration;
+            }
+            Some(l)
+        }
+        _ if old.is_some() => {
+            let mut l = old.unwrap();
+            l.dur = t.duration;
+            store(dir, t, &l);
+            return Ok(Some(l));
+        }
+        Ok(None) => None,
+        Err(e) => return Err(e),
+    };
     if let Some(l) = &r {
         store(dir, t, l);
     }

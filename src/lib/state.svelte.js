@@ -251,3 +251,15 @@ export function ytId(t) {
   if (t?.source !== 'youtube') return null
   return t.formats?.find((f) => f.kind === 'yt')?.url || t.id.replace(/^yt:/, '')
 }
+
+export const clock = { t: 0, at: 0, run: false, id: null }
+
+export function livePos(now = performance.now()) {
+  const tr = player.track
+  if (tr?.source === 'youtube' && clock.id === tr.id && now - clock.at < 4000) {
+    return clock.t + (clock.run ? Math.min(1.2, Math.max(0, now - clock.at) / 1000) : 0)
+  }
+  let p = player.position
+  if (player.playing && !player.loading && player.at) p += Math.max(0, now - player.at) / 1000
+  return p
+}

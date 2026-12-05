@@ -107,8 +107,8 @@ export async function boot() {
     const shown = player.playing && !player.loading && player.at ? player.position + (now - player.at) / 1000 : player.position
     const same = e.payload.track?.id && e.payload.track.id === player.track?.id
     const back = shown - p.position
-    if (same && p.playing && player.playing && back > 0 && back < 1.5 && Date.now() - seekAt > 1500) {
-      Object.assign(player, p, { position: shown - back * 0.15, at: now })
+    if (same && p.playing && player.playing && Math.abs(back) < 0.12 && Date.now() - seekAt > 1500) {
+      Object.assign(player, p, { position: shown, at: now })
     } else Object.assign(player, p, { at: now })
   })
   await listen('queue', (e) => {

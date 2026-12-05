@@ -14,15 +14,21 @@ pub struct Config {
     pub preamp: f32,
     #[serde(default)]
     pub karaoke: bool,
+    #[serde(default = "def_kamt")]
+    pub kamt: f32,
+}
+
+fn def_kamt() -> f32 {
+    0.9
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { enabled: false, gains: [0.0; 10], preamp: 0.0, karaoke: false }
+        Config { enabled: false, gains: [0.0; 10], preamp: 0.0, karaoke: false, kamt: 0.9 }
     }
 }
 
-static CFG: RwLock<Config> = RwLock::new(Config { enabled: false, gains: [0.0; 10], preamp: 0.0, karaoke: false });
+static CFG: RwLock<Config> = RwLock::new(Config { enabled: false, gains: [0.0; 10], preamp: 0.0, karaoke: false, kamt: 0.9 });
 static VER: AtomicU64 = AtomicU64::new(1);
 static BOOST: AtomicU32 = AtomicU32::new(0x3f80_0000);
 static NORM: AtomicBool = AtomicBool::new(true);
@@ -98,6 +104,14 @@ impl Biquad {
         }
     }
 
+    fn highpass(f: f32, fs: f32) -> Biquad {
+        let w = 2.0 * std::f32::consts::PI * f / fs;
+        let (s, c) = w.sin_cos();
+        let al = s / std::f32::consts::SQRT_2;
+        let a0 = 1.0 + al;
+        Biquad { b0: (1.0 + c) / 2.0 / a0, b1: -(1.0 + c) / a0, b2: (1.0 + c) / 2.0 / a0, a1: -2.0 * c / a0, a2: (1.0 - al) / a0 }
+    }
+
     fn lowpass(f: f32, fs: f32) -> Biquad {
         let w = 2.0 * std::f32::consts::PI * f / fs;
         let (s, c) = w.sin_cos();
@@ -127,6 +141,13 @@ pub struct Chain {
     state: Vec<[f32; 2]>,
     lp: Biquad,
     lp_state: [f32; 2],
+    lp2_state: [f32; 2],
+    hp: Biquad,
+    hp_state: [f32; 2],
+    hp2_state: [f32; 2],
+    kmix: f32,
+    kwant: f32,
+    kamt: f32,
     env: f32,
     ms: f32,
     ng: f32,
@@ -140,7 +161,9 @@ impl Chain {
         self.rate = rate;
         self.ch = ch;
         self.on = c.enabled;
-        self.karaoke = c.karaoke && ch == 2;
+        self.karaoke = ch == 2 && (c.karaoke || self.kmix > 0.0001);
+        self.kwant = if c.karaoke && ch == 2 { 1.0 } else { 0.0 };
+        self.kamt = c.kamt.clamp(0.0, 1.0);
         self.pre = if c.enabled { 10f32.powf(c.preamp.clamp(-12.0, 12.0) / 20.0) } else { 1.0 };
         self.filters.clear();
         let fs = rate as f32;
@@ -158,8 +181,8 @@ impl Chain {
             }
         }
         self.state = vec![[0.0; 2]; self.filters.len() * ch.max(1)];
-        self.lp = Biquad::lowpass(170.0, fs);
-        self.lp_state = [0.0; 2];
+        self.lp = Biquad::lowpass(160.0, fs);
+        self.hp = Biquad::highpass((fs * 0.45).min(7000.0), fs);
     }
 
     fn level(&mut self, buf: &[f32], ch: usize) -> f32 {
@@ -195,12 +218,22 @@ impl Chain {
         }
         let ch = ch.max(1);
         if self.karaoke {
+            let step = 1.0 / (self.rate.max(1) as f32 * 0.25);
+            let keep = 1.0 - self.kamt;
             for fr in buf.chunks_exact_mut(2) {
-                let mid = (fr[0] + fr[1]) * 0.5;
-                let side = (fr[0] - fr[1]) * 0.5;
-                let bass = self.lp.run(mid, &mut self.lp_state);
-                fr[0] = side * 1.4 + bass;
-                fr[1] = -side * 1.4 + bass;
+                self.kmix = if self.kmix < self.kwant { (self.kmix + step).min(self.kwant) } else { (self.kmix - step).max(self.kwant) };
+                let (l, r) = (fr[0], fr[1]);
+                let mid = (l + r) * 0.5;
+                let side = (l - r) * 0.5;
+                let low = self.lp.run(self.lp.run(mid, &mut self.lp_state), &mut self.lp2_state);
+                let high = self.hp.run(self.hp.run(mid, &mut self.hp_state), &mut self.hp2_state);
+                let kept = low + high + (mid - low - high) * keep;
+                let k = self.kmix;
+                fr[0] = l * (1.0 - k) + (side * 1.25 + kept) * k;
+                fr[1] = r * (1.0 - k) + (-side * 1.25 + kept) * k;
+            }
+            if self.kmix <= 0.0001 && self.kwant == 0.0 {
+                self.karaoke = false;
             }
         }
         if !self.filters.is_empty() {

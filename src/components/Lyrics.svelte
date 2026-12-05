@@ -1,5 +1,5 @@
 <script>
-  import { player } from '../lib/state.svelte.js'
+  import { player, livePos } from '../lib/state.svelte.js'
 
   let { lyr, time = 0, compact = false, style = 'glow' } = $props()
   let box = $state()
@@ -113,7 +113,7 @@
       raf = requestAnimationFrame(tick)
       if (n - last < (slow ? 30 : 12) || document.hidden) return
       last = n
-      const t = player.position + (player.playing && !player.loading && player.at ? (performance.now() - player.at) / 1000 : 0)
+      const t = livePos()
       for (const el of r.querySelectorAll('.ly-line.on .kw')) {
         const a = +el.dataset.s
         const b = +el.dataset.e

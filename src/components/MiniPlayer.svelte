@@ -3,7 +3,7 @@
   import Cover from './Cover.svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { api } from '../lib/api.js'
-  import { player, fmt } from '../lib/state.svelte.js'
+  import { player, fmt, livePos } from '../lib/state.svelte.js'
   import { like } from '../lib/actions.js'
   import { ui } from '../lib/state.svelte.js'
 
@@ -23,8 +23,7 @@
 
   let t = $derived(player.track)
   let pos = $derived.by(() => {
-    let p = player.position
-    if (player.playing && !player.loading && player.at) p += (now - player.at) / 1000
+    const p = livePos(now)
     return player.duration ? Math.min(p, player.duration) : p
   })
   let pct = $derived(player.duration ? (pos / player.duration) * 100 : 0)
