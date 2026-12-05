@@ -1,6 +1,6 @@
 <script>
   import Icon from './Icon.svelte'
-  import { ui, player } from '../lib/state.svelte.js'
+  import { ui } from '../lib/state.svelte.js'
   import { api } from '../lib/api.js'
 
   const FREQS = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k']
@@ -35,6 +35,7 @@
       const v = JSON.stringify($state.snapshot(cfg))
       ui.settings.eq = v
       api.setSetting('eq', v)
+      document.querySelector('.yt iframe')?.contentWindow?.postMessage(JSON.stringify({ ykEq: JSON.parse(v) }), '*')
     }, 60)
   }
 
@@ -46,7 +47,6 @@
   }
 
   let active = $derived(PRESETS.find((p) => p[1].every((g, i) => Math.abs(g - cfg.gains[i]) < 0.01) && Math.abs(p[2] - cfg.preamp) < 0.01)?.[0])
-  let yt = $derived(player.track?.source === 'youtube' && !player.track?.localPath)
 
   function curve() {
     const w = 600
@@ -71,7 +71,6 @@
       <button class="switch" role="switch" aria-checked={cfg.enabled} aria-label="Activar ecualizador" onclick={() => { cfg.enabled = !cfg.enabled; save() }}><i></i></button>
       <button class="icon-btn sm" onclick={() => (ui.eqOpen = false)} aria-label="Cerrar"><Icon name="close" size={16} /></button>
     </div>
-    {#if yt}<p class="eq-note">Esta canción viene de YouTube y ahí el ecualizador no aplica. Funciona con todo lo demás: música libre, radios y tu carpeta Música.</p>{/if}
     <div class="eq-presets">
       {#each PRESETS as p}
         <button class="chip" class:on={cfg.enabled && active === p[0]} onclick={() => preset(p)}>{p[0]}</button>

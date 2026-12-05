@@ -52,7 +52,7 @@
   <div class="wg">
     <div class="wg-b wg-now">
       <button class="wg-hit" onclick={() => now && (player.track ? (ui.fullPlayer = true) : api.play(recent, 0))} aria-label="Abrir lo que suena"></button>
-      <Cover src={now?.cover} size={132} radius={999} />
+      <Cover src={now?.cover} size={132} radius={14} />
       <div class="wg-txt">
         <span class="wg-h">{player.track ? (player.playing ? 'Sonando' : 'En pausa') : 'Para seguir'}</span>
         <b class="wg-t">{now?.title || 'Nada sonando'}</b>
@@ -82,7 +82,7 @@
         <span class="wg-h">Recientes</span>
         <span class="wg-covs">
           {#each tiles as t, k (t.id)}
-            <button onclick={() => api.play(recent, recent.indexOf(t))} aria-label={`Reproducir ${t.title}`} style={`--k:${k}`}><Cover src={t.cover} size={56} radius={999} /></button>
+            <button onclick={() => api.play(recent, recent.indexOf(t))} aria-label={`Reproducir ${t.title}`} style={`--k:${k}`}><Cover src={t.cover} size={56} radius={10} /></button>
           {/each}
         </span>
       </div>

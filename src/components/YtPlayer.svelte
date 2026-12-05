@@ -39,7 +39,22 @@
   function hello() {
     frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*')
     frame?.contentWindow?.postMessage(JSON.stringify({ ykBoost: Number(localStorage.getItem('yk-boost') || 0) }), '*')
+    sendEq()
   }
+
+  function sendEq() {
+    let e = {}
+    try {
+      e = JSON.parse(ui.settings.eq || '{}')
+    } catch {}
+    frame?.contentWindow?.postMessage(JSON.stringify({ ykEq: e }), '*')
+  }
+
+  $effect(() => {
+    ui.settings.eq
+    loadedId
+    if (ready) sendEq()
+  })
 
   function vol(k = 1) {
     return Math.round(player.volume * player.volume * 100 * k)

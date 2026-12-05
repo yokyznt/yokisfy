@@ -232,6 +232,7 @@
       <div class="fp-foot fx-foot">
         {#if immersive}<button class="icon-btn like" class:on={ui.liked[t.id]} onclick={() => like(t)} aria-label="Me gusta"><Icon name={ui.liked[t.id] ? 'heartFill' : 'heart'} size={24} /></button>{/if}
         {#if !t.live}<button class="icon-btn" class:active={lyrOn} onclick={toggleLyrics} aria-label="Letra" title="Letra"><Icon name="lyrics" size={24} /></button>{/if}
+        <button class="icon-btn" class:active={ui.eqOpen} onclick={() => (ui.eqOpen = !ui.eqOpen)} aria-label="Ecualizador" title="Ecualizador"><Icon name="eq" size={24} /></button>
         <button class="icon-btn" onclick={outputMenu} aria-label="Salida de audio" title="Salida de audio"><Icon name="output" size={24} /></button>
         <button class="icon-btn" onclick={() => { ui.fullPlayer = false; ui.queueOpen = true }} aria-label="Cola" title="Cola"><Icon name="queue" size={24} /></button>
         <span class="fx-vol"><Volume big /></span>
