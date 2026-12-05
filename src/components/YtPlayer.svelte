@@ -4,7 +4,7 @@
   import { player, toast, ui, ytId, clock } from '../lib/state.svelte.js'
 
   let frame = $state()
-  let vbg = $derived(ui.fullPlayer && (ui.fpMode || 'cover') === 'cover' && player.track?.source === 'youtube' && !player.loading && ui.settings.yt_video !== 'off' && ui.ytStill[ytId(player.track)] === false)
+  let vbg = $derived(ui.fullPlayer && ui.fpMode === 'video' && player.track?.source === 'youtube' && !player.loading && ui.settings.yt_video !== 'off' && ui.ytStill[ytId(player.track)] === false)
   let ready = $state(false)
   let firstId = $state(null)
   let alt = 0
@@ -22,7 +22,7 @@
 
   let active = $derived(!!player.track && player.track.source === 'youtube' && player.external && !player.device)
   let ids = $derived(active ? (player.track.formats || []).filter((f) => f.kind === 'yt').map((f) => f.url) : [])
-  let src = $derived(firstId ? `https://www.youtube-nocookie.com/embed/${firstId}?enablejsapi=1&autoplay=1&playsinline=1&rel=0&iv_load_policy=3&origin=${encodeURIComponent(location.origin)}` : '')
+  let src = $derived(firstId ? `https://www.youtube-nocookie.com/embed/${firstId}?enablejsapi=1&autoplay=1&playsinline=1&rel=0&iv_load_policy=3&cc_load_policy=0&origin=${encodeURIComponent(location.origin)}` : '')
 
   $effect(() => {
     if (active && !firstId && ids[0]) {
@@ -89,6 +89,10 @@
     cmd(player.playing ? 'loadVideoById' : 'cueVideoById', [{ videoId: id, startSeconds: Math.floor(at) }])
     fadeIn()
     setTimeout(() => active && player.playing && loadedId === id && cmd('playVideo'), 700)
+    setTimeout(() => {
+      cmd('unloadModule', ['captions'])
+      cmd('unloadModule', ['cc'])
+    }, 1500)
   }
 
   $effect(() => {

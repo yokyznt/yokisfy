@@ -1,7 +1,7 @@
 (function () {
   if (!/youtube/.test(location.hostname) || window.__ykHook) return
   window.__ykHook = 1
-  var css = 'video{object-fit:cover!important;width:100%!important;height:100%!important;left:0!important;top:0!important}.html5-video-container,.html5-video-player{width:100%!important;height:100%!important}'
+  var css = '.ytp-caption-window-container,.caption-window,.ytp-caption-segment{display:none!important}video{object-fit:cover!important;width:100%!important;height:100%!important;left:0!important;top:0!important}.html5-video-container,.html5-video-player{width:100%!important;height:100%!important}'
   function addCss() {
     var p = document.head || document.documentElement
     if (!p) return setTimeout(addCss, 50)

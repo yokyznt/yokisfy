@@ -24,6 +24,8 @@
   ]
   const BGS = [
     ['cover', 'Portada', 'disc'],
+    ['wax', 'Cera', 'sun'],
+    ['video', 'Video', 'play'],
     ['visual', 'Efectos', 'spark'],
     ['black', 'Negro', 'moon']
   ]
@@ -35,7 +37,7 @@
   let preset = $state(0)
   let idleTimer
 
-  let bg = $derived(ui.fpMode === 'visual' || ui.fpMode === 'black' ? ui.fpMode : 'cover')
+  let bg = $derived(BGS.some((b) => b[0] === ui.fpMode) ? ui.fpMode : 'cover')
   let t = $derived(player.track)
   let yid = $derived(ytId(player.track))
 
@@ -57,7 +59,7 @@
   let sideInfo = $derived(SIDES.find((x) => x[0] === side))
   let kar = $derived(ui.settings.eq ? eqConfig().karaoke : false)
   let lstyle = $derived(kar ? 'karaoke' : STYLES.some((s) => s[0] === ui.lyrStyle) ? ui.lyrStyle : 'glow')
-  let immersive = $derived(lyrOn || bg !== 'cover')
+  let immersive = $derived(lyrOn || bg === 'visual' || bg === 'black')
 
   $effect(() => {
     if (!ui.fullPlayer) return
@@ -165,11 +167,13 @@
 <svelte:window onkeydown={key} />
 
 {#if ui.fullPlayer && t}
-  <section class="fp fx" class:vbg={t.source === 'youtube' && bg === 'cover' && ui.settings.yt_video !== 'off' && ui.ytStill[ytId(t)] === false} class:immersive class:idle={idle && immersive} class:m-lyrics={lyrOn} class:m-visual={bg === 'visual'} class:fx-black={bg === 'black'} class:fx-lyr-on={lyrOn && hasLines} class:fx-kar={kar} data-side={side} data-ls={lstyle} aria-label="Reproductor" onmousemove={wake} onpointerdown={wake} ontouchstart={wake}>
+  <section class="fp fx" class:vbg={t.source === 'youtube' && bg === 'video' && ui.settings.yt_video !== 'off' && ui.ytStill[ytId(t)] === false} class:immersive class:idle={idle && immersive} class:m-lyrics={lyrOn} class:m-visual={bg === 'visual'} class:fx-black={bg === 'black'} class:fx-lyr-on={lyrOn && hasLines} class:fx-kar={kar} data-side={side} data-ls={lstyle} aria-label="Reproductor" onmousemove={wake} onpointerdown={wake} ontouchstart={wake}>
     {#if bg === 'visual'}
       <Visualizer {colors} {preset} />
       {#if !lyrOn}<button class="fp-viz-hit" onclick={() => (preset = (preset + 1) % 3)} aria-label="Cambiar animación"></button>{/if}
     {:else if bg === 'cover'}
+      <div class="cf cf-still">{#if t.cover}<img src={t.cover} alt="" draggable="false" />{/if}</div>
+    {:else if bg === 'wax' || bg === 'video'}
       <div class="cf"><MeltCover src={t.cover} bg /></div>
     {/if}
 

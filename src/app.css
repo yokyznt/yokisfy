@@ -8315,3 +8315,24 @@ html:not([data-theme='nothing']) .seek-box {
 .fx.fx-kar .ly-line.next .ly-w {
   color: rgba(255, 255, 255, 0.55);
 }
+
+.cf-still {
+  background: #000;
+}
+
+.cf-still img {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  filter: blur(42px) saturate(1.4) brightness(0.55);
+  transform: translateZ(0);
+}
+
+.cf-still::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 45%, rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.55));
+}
