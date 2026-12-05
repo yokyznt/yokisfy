@@ -1,7 +1,7 @@
 <script>
   import { player, livePos } from '../lib/state.svelte.js'
 
-  let { lyr, time = 0, compact = false, style = 'glow' } = $props()
+  let { lyr, time = 0, compact = false, style = 'glow', shift = 0 } = $props()
   let box = $state()
   let rail = $state()
   let offset = $state(0)
@@ -9,11 +9,13 @@
   let bw = $state(0)
 
   let tq = $derived(Math.round(time * 24) / 24)
+  let est = $derived(!!lyr?.auto)
 
   let items = $derived.by(() => {
     const ls = (lyr?.lines?.length ? lyr.lines : []).filter((l) => l.text.trim())
     const out = []
     if (!ls.length) return out
+    if (est) return ls
     if (ls[0].start > 3) out.push({ gap: true, start: 0, end: ls[0].start, kind: 'start' })
     ls.forEach((l, k) => {
       out.push(l)
@@ -28,6 +30,7 @@
   })
 
   let cur = $derived.by(() => {
+    if (est) return -1
     let i = -1
     for (let k = 0; k < items.length; k++) {
       if (items[k].start <= tq + 0.08) i = k
@@ -69,6 +72,10 @@
     bh
     bw
     if (!rail || !box) return
+    if (est) {
+      offset = 56
+      return
+    }
     const el = rail.querySelector(`[data-l="${i}"]`)
     if (!el) return
     offset = box.clientHeight * (compact ? 0.4 : window.innerWidth < 760 ? 0.42 : 0.5) - el.offsetTop - el.offsetHeight / 2
@@ -80,9 +87,9 @@
 
   function nudge(dy) {
     const h = rail?.offsetHeight || 0
-    manual = Math.max(-offset - h + 40, Math.min(-offset + (box?.clientHeight || 0) - 40, manual - dy))
+    manual = Math.max(-offset - h + (est ? (box?.clientHeight || 0) * 0.5 : 40), Math.min(-offset + (box?.clientHeight || 0) - 40, manual - dy))
     clearTimeout(freeT)
-    freeT = setTimeout(() => (manual = 0), 2600)
+    if (!est) freeT = setTimeout(() => (manual = 0), 2600)
   }
 
   function wheel(e) {
@@ -113,7 +120,7 @@
       raf = requestAnimationFrame(tick)
       if (n - last < (slow ? 30 : 12) || document.hidden) return
       last = n
-      const t = livePos()
+      const t = livePos() - shift
       for (const el of r.querySelectorAll('.ly-line.on .kw')) {
         const a = +el.dataset.s
         const b = +el.dataset.e
@@ -130,7 +137,8 @@
   })
 </script>
 
-<div class="ly" class:compact class:ly-auto={lyr?.auto} data-ls={style} class:ly-free={manual !== 0} bind:this={box} bind:clientHeight={bh} bind:clientWidth={bw} onwheel={wheel} ontouchstart={tstart} ontouchmove={tmove} ontouchend={() => (ty = null)}>
+<div class="ly" class:compact class:ly-auto={est} data-ls={style} class:ly-free={manual !== 0} bind:this={box} bind:clientHeight={bh} bind:clientWidth={bw} onwheel={wheel} ontouchstart={tstart} ontouchmove={tmove} ontouchend={() => (ty = null)}>
+  {#if est && !compact}<span class="ly-note">Letra sin tiempos · desliza para leer</span>{/if}
   <div class="ly-rail" bind:this={rail} style={`transform:translate3d(0,${offset + manual}px,0)`}>
     {#each items as line, i (i)}
       {@const d = i - (cur < 0 ? 0 : cur)}

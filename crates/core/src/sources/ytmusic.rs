@@ -608,3 +608,18 @@ pub async fn radio(client: &Client, video_id: &str) -> Result<Vec<Track>> {
     out.retain(|t| t.stream_url != video_id);
     Ok(out)
 }
+
+pub async fn audio_version(client: &Client, title: &str, artist: &str, dur: f64, skip: &str) -> Option<String> {
+    let first = artist.split(',').next().unwrap_or(artist).trim();
+    let (s, _, _) = search(client, &format!("{title} {first}")).await.ok()?;
+    let nt = norm(title);
+    let nf = norm(first);
+    s.into_iter()
+        .filter(|t| t.source == "youtube" && t.duration > 0.0 && (t.duration - dur).abs() <= 3.0)
+        .filter(|t| {
+            let tt = norm(&t.title);
+            (tt == nt || tt.starts_with(&nt) || nt.starts_with(&tt)) && norm(&t.artist).contains(&nf)
+        })
+        .filter_map(|t| t.formats.iter().find(|f| f.kind == "yt").map(|f| f.url.clone()))
+        .find(|v| v != skip)
+}

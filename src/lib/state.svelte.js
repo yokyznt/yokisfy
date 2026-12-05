@@ -1,4 +1,6 @@
 export const ui = $state({
+  ytSwap: {},
+  lyrShift: {},
   ytStill: {},
   metered: false,
   view: { name: 'home' },

@@ -5,7 +5,7 @@
   import Cover from './Cover.svelte'
   import { api } from '../lib/api.js'
   import { ui, player, go, livePos } from '../lib/state.svelte.js'
-  import { like } from '../lib/actions.js'
+  import { like, checkIntro } from '../lib/actions.js'
   import Lyrics from './Lyrics.svelte'
   import { paletteFor } from '../lib/palette.js'
 
@@ -23,6 +23,11 @@
   })
 
   let tid = $derived(t && !t.live ? t.id : null)
+  let nshift = $derived(t ? (ui.lyrShift[t.id]?.auto || 0) + (ui.lyrShift[t.id]?.man || 0) : 0)
+
+  $effect(() => {
+    if (lyr && player.duration) checkIntro(t, lyr)
+  })
   let dOk = $derived(!!(t?.duration || player.duration))
   let late = $state(null)
 
@@ -80,7 +85,7 @@
     {#if lyr}
       <div class="now-lyr" style={`--lc:${colors[0] || '#444'}`}>
         <button class="now-lyr-h" onclick={openLyrics}>Letra</button>
-        <div class="now-lyr-box"><Lyrics {lyr} time={now} compact /></div>
+        <div class="now-lyr-box"><Lyrics {lyr} time={now - nshift} shift={nshift} compact /></div>
       </div>
     {/if}
   </aside>

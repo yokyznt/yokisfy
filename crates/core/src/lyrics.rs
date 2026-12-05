@@ -24,6 +24,8 @@ pub struct Lyrics {
     pub auto: bool,
     #[serde(default)]
     pub dur: f64,
+    #[serde(default)]
+    pub ldur: f64,
 }
 
 fn unquote(v: &str) -> String {
@@ -238,6 +240,7 @@ fn parse(v: &Value) -> Lyrics {
         instrumental: v["instrumental"].as_bool().unwrap_or(false),
         auto,
         dur: total,
+        ldur: total,
     }
 }
 
@@ -272,7 +275,7 @@ pub fn store(dir: &std::path::Path, t: &Track, l: &Lyrics) {
 pub async fn find_cached(client: &Client, dir: &std::path::Path, t: &Track) -> Result<Option<Lyrics>> {
     let old = cached(dir, t);
     if let Some(l) = &old {
-        let off = t.duration > 0.0 && !l.synced.is_empty() && !l.auto && (l.dur <= 0.0 || (l.dur - t.duration).abs() > 4.0);
+        let off = t.duration > 0.0 && !l.synced.is_empty() && !l.auto && (l.dur <= 0.0 || l.ldur <= 0.0 || (l.dur - t.duration).abs() > 4.0);
         if !off {
             return Ok(old);
         }
@@ -322,9 +325,11 @@ fn pick(list: &[Value], title: &str, names: &[String], dur: f64, need_artist: bo
             }
             let d = v["duration"].as_f64().unwrap_or(0.0);
             let dd = if dur > 0.0 && d > 0.0 { (d - dur).abs() } else { 5.0 };
-            if dur > 0.0 && dd > 15.0 {
+            let longer = dur > 0.0 && d > 0.0 && dur > d;
+            if dur > 0.0 && dd > if longer { 90.0 } else { 15.0 } {
                 return None;
             }
+            let dd = if longer { dd.min(15.0) * 0.5 + (dd - 15.0).max(0.0) * 0.2 } else { dd };
             let score = (if v["syncedLyrics"].as_str().map(|s| !s.is_empty()).unwrap_or(false) { 40.0 } else { 0.0 }) + (if a_ok { 30.0 } else { 0.0 }) + (if vt == nt { 10.0 } else { 0.0 }) - dd;
             Some((score, v))
         })

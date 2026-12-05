@@ -975,6 +975,12 @@ fn spectrum(core: C<'_>, external: bool) -> Vec<f32> {
     }
 }
 
+#[tauri::command]
+async fn audio_version(core: C<'_>, track: Track, dur: f64) -> R<Option<String>> {
+    let skip = track.formats.iter().find(|f| f.kind == "yt").map(|f| f.url.clone()).unwrap_or_default();
+    Ok(yokisfy_core::sources::ytmusic::audio_version(&core.client, &track.title, &track.artist, dur, &skip).await)
+}
+
 static STILL: std::sync::Mutex<Option<std::collections::HashMap<String, bool>>> = std::sync::Mutex::new(None);
 
 #[tauri::command]
@@ -1497,7 +1503,7 @@ pub fn run() {
             search, album, home, stations, start_radio, play, toggle, set_playing, next, prev, seek, volume, enqueue, play_next, jump, queue_remove, shuffle, repeat,
             playlists, playlist, playlist_create, playlist_rename, playlist_delete, playlist_add, playlist_remove, liked, liked_ids, toggle_like,
             recent, settings, set_setting, server_info, pc_library,
-            import_spotify, pc_link, account_login, account_logout, party_join, radio_tracks, connect_devices, connect_switch, connect_fg, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, yt_still, ext_progress, ext_ended, ext_failed
+            import_spotify, pc_link, account_login, account_logout, party_join, radio_tracks, connect_devices, connect_switch, connect_fg, tv_list, tv_connect, tv_disconnect, tv_current, handoff_send, handoff_pull, handoff_offer, handoff_poll, speech, quick_search, image_data, save_image, snapshot, new_window, stats, pc_call, pc_sync, party_hosts, party_call, open_mini, audio_outputs, set_audio_output, system_outputs, spectrum, boost, get_boost, artist, latest_release, lyrics, palette, levels, yt_still, audio_version, ext_progress, ext_ended, ext_failed
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar Yokisfy");

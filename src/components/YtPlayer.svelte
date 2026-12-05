@@ -21,7 +21,17 @@
   let startT = 0
 
   let active = $derived(!!player.track && player.track.source === 'youtube' && player.external && !player.device)
-  let ids = $derived(active ? (player.track.formats || []).filter((f) => f.kind === 'yt').map((f) => f.url) : [])
+  let swap = $derived(active ? ui.ytSwap[player.track.id] : null)
+  let ids = $derived(active ? [...(swap ? [swap.vid] : []), ...(player.track.formats || []).filter((f) => f.kind === 'yt').map((f) => f.url)] : [])
+
+  $effect(() => {
+    const s = swap
+    if (!s || !ready || !active || loadedId === s.vid) return
+    startAt = s.at
+    startT = performance.now()
+    alt = 0
+    load(s.vid)
+  })
   let src = $derived(firstId ? `https://www.youtube-nocookie.com/embed/${firstId}?enablejsapi=1&autoplay=1&playsinline=1&rel=0&iv_load_policy=3&cc_load_policy=0&origin=${encodeURIComponent(location.origin)}` : '')
 
   $effect(() => {

@@ -1,5 +1,5 @@
 import { api, refreshPlaylists } from './api.js'
-import { ui, player, toast, go, openMenu, ask, splitArtists } from './state.svelte.js'
+import { ui, player, toast, go, openMenu, ask, splitArtists, livePos } from './state.svelte.js'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 
 export async function like(t) {
@@ -88,6 +88,22 @@ export function setKaraoke(on) {
   saveEq({ ...eqConfig(), karaoke: on })
   if (on) ui.lyrics = true
   toast(on ? 'Karaoke: se quita la voz y la letra va al ritmo' : 'Karaoke apagado')
+}
+
+const introTried = {}
+
+export function checkIntro(tr, lyr) {
+  if (!tr || tr.source !== 'youtube' || !lyr?.ldur || !player.duration || player.track?.id !== tr.id || ui.ytSwap[tr.id] || introTried[tr.id]) return
+  const d = player.duration - lyr.ldur
+  if (d < 2.5 || d > 90) return
+  introTried[tr.id] = true
+  api.audioVersion(tr, lyr.ldur).then((vid) => {
+    if (player.track?.id !== tr.id) return
+    if (vid) {
+      ui.ytSwap[tr.id] = { vid, at: Math.max(0, livePos() - d) }
+      toast('Se cambió a la versión sin intro para que la letra vaya al tiempo')
+    } else ui.lyrShift[tr.id] = { auto: d, man: ui.lyrShift[tr.id]?.man || 0 }
+  })
 }
 
 export function trackMenu(event, t, extra = []) {

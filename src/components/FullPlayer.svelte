@@ -9,8 +9,8 @@
   import Volume from './Volume.svelte'
   import CoverFlow from './CoverFlow.svelte'
   import { api } from '../lib/api.js'
-  import { ui, player, fmt, go, openMenu, ytId, livePos } from '../lib/state.svelte.js'
-  import { like, trackMenu, outputMenu, eqConfig, setKaraoke } from '../lib/actions.js'
+  import { ui, player, fmt, go, openMenu, ytId, livePos, toast } from '../lib/state.svelte.js'
+  import { like, trackMenu, outputMenu, eqConfig, setKaraoke, checkIntro } from '../lib/actions.js'
   import { sleepItems } from '../lib/sleep.js'
   import { paletteFor } from '../lib/palette.js'
 
@@ -86,6 +86,17 @@
   let hasLines = $derived(!!lyr && lyr !== 'loading' && !lyr.instrumental && !!lyr.lines?.length)
 
   let durWait = $state(null)
+  $effect(() => {
+    if (hasLines && player.duration) checkIntro(t, lyr)
+  })
+
+  let shift = $derived(t ? (ui.lyrShift[t.id]?.auto || 0) + (ui.lyrShift[t.id]?.man || 0) : 0)
+
+  function nudgeLyr(s) {
+    const cur = ui.lyrShift[t.id] || { auto: 0, man: 0 }
+    ui.lyrShift[t.id] = { ...cur, man: s === 0 ? 0 : Math.round(((cur.man || 0) + s) * 10) / 10 }
+    toast(s === 0 ? 'Letra en su tiempo original' : `Letra ${shift > 0 ? 'atrasada' : 'adelantada'} ${Math.abs(shift).toFixed(1)} s`)
+  }
 
   $effect(() => {
     if (!lyrOn || !t || lyrFor === t.id) return
@@ -148,6 +159,11 @@
     openMenu(e, [
       { label: ui.sleep ? `Temporizador · ${ui.sleep.label}` : 'Temporizador', icon: 'moon', sub: () => sleepItems() },
       ...(ui.settings.mobile ? [{ label: 'Modo coche', icon: 'car', action: () => { ui.fullPlayer = false; ui.car = true } }] : []),
+      ...(lyrOn && hasLines ? [{ label: shift ? `Sincronizar letra (${shift > 0 ? '+' : ''}${shift.toFixed(1)} s)` : 'Sincronizar letra', icon: 'lyrics', sub: () => [
+        { label: 'La letra va adelantada · atrasarla 0.5 s', icon: 'down', action: () => nudgeLyr(0.5) },
+        { label: 'La letra va atrasada · adelantarla 0.5 s', icon: 'up', action: () => nudgeLyr(-0.5) },
+        { label: 'Volver al tiempo original', icon: 'repeat', action: () => nudgeLyr(0) }
+      ] }] : []),
       { label: 'Fondo', icon: 'spark', sub: () => BGS.map(([k, label, icon]) => ({ label: bg === k ? `${label} ✓` : label, icon, action: () => save('fpMode', k) })) },
       { label: 'Canción', icon: 'more', action: () => trackMenu(e, t) }
     ])
@@ -198,7 +214,7 @@
         </div>
       {/if}
       {#if lyrOn && hasLines}
-        <div class="fx-lyr"><Lyrics {lyr} time={pos} style={lstyle} /></div>
+        <div class="fx-lyr"><Lyrics {lyr} time={pos - shift} {shift} style={lstyle} /></div>
       {/if}
     </div>
 

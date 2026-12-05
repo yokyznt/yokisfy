@@ -8336,3 +8336,33 @@ html:not([data-theme='nothing']) .seek-box {
   inset: 0;
   background: radial-gradient(120% 90% at 50% 45%, rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.55));
 }
+
+.ly.ly-auto .ly-line {
+  --d: 0 !important;
+  color: rgba(255, 255, 255, 0.86);
+  opacity: 0.9;
+  filter: none;
+  transform: scale(0.94);
+}
+
+.ly.ly-auto {
+  mask-image: linear-gradient(180deg, #000 0, #000 78%, transparent 97%);
+}
+
+.ly.ly-auto .ly-rail {
+  transition: transform 0.25s ease-out;
+}
+
+.ly-note {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  z-index: 2;
+  right: 0;
+  text-align: center;
+  font: 700 12px/1 var(--font-mono, var(--font));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+  pointer-events: none;
+}
